@@ -14,9 +14,6 @@
 - Hardened process sampling against PID reuse with PID/starttime identity and a bounded cache; sanitized terminal output from process names and arguments.
 - Documented the experimental process monitor's architecture, limitations and validation requirements.
 
-### Validation status
-- Validation is pending for this branch. Do not treat the previous core-only distribution audit as evidence that the new monitor or redesigned site has passed CI.
-
 
 ### Documentation
 - Rewrote the root README as a professional project entry point with scope, quick start, API example, metric semantics, security notes and links to detailed documentation.
