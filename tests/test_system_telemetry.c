@@ -9,7 +9,8 @@ static int write_text(const char *path, const char *text) {
     FILE *f = fopen(path, "w");
     int ok;
     if (!f) return -1;
-    ok = fputs(text, f) != EOF && fclose(f) == 0;
+    ok = fputs(text, f) != EOF;
+    if (fclose(f) != 0) ok = 0;
     return ok ? 0 : -1;
 }
 
@@ -77,9 +78,40 @@ int main(void) {
         if(second.cpus[i].id==0) { found_cpu0=1; if(second.cpus[i].usage.status!=CPU_TELEMETRY_OK || second.cpus[i].usage.value<69.9 || second.cpus[i].usage.value>70.1) return 1; }
         if(second.cpus[i].id==2) found_cpu2=1;
     }
-    for(i=0;i<second.network_count;i++) if(!strcmp(second.network[i].name,"eth0")) { found_eth=1; if(second.network[i].metric.status!=CPU_TELEMETRY_OK || second.network[i].rx_bytes!=3000 || second.network[i].tx_bytes!=6000) return 1; }
-    for(i=0;i<second.block_count;i++) if(!strcmp(second.blocks[i].name,"sda")) { found_sda=1; if(second.blocks[i].metric.status!=CPU_TELEMETRY_OK || second.blocks[i].read_bytes!=10240 || second.blocks[i].written_bytes!=20480) return 1; }
+    for(i=0;i<second.network_count;i++) if(!strcmp(second.network[i].name,"eth0")) { found_eth=1; if(second.network[i].metric.status!=CPU_TELEMETRY_OK || second.network[i].rx_bytes!=3000 || second.network[i].tx_bytes!=6000 || second.network[i].rx_bytes_per_second<=0.0 || second.network[i].tx_bytes_per_second<=0.0) return 1; }
+    for(i=0;i<second.block_count;i++) if(!strcmp(second.blocks[i].name,"sda")) { found_sda=1; if(second.blocks[i].metric.status!=CPU_TELEMETRY_OK || second.blocks[i].read_bytes!=10240 || second.blocks[i].written_bytes!=20480 || second.blocks[i].read_bytes_per_second<=0.0 || second.blocks[i].written_bytes_per_second<=0.0) return 1; }
     if(!found_cpu0||!found_cpu2||!found_eth||!found_sda) { fprintf(stderr,"sparse CPU, network or block fixture was lost\n"); return 1; }
+
+    /* Counter regressions establish a new baseline; a hotplugged CPU is new. */
+    snprintf(path,sizeof(path),"%s/stat",dir);
+    if (write_text(path,"cpu 10 0 5 85 0 0 0 0\ncpu0 5 0 2 43 0 0 0 0\ncpu2 5 0 3 42 0 0 0 0\ncpu3 0 0 0 1 0 0 0 0\n") != 0) return 1;
+    snprintf(path,sizeof(path),"%s/netdev",dir);
+    if (write_text(path,"Inter-| Receive | Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n eth0: 10 1 0 0 0 0 0 0 20 1 0 0 0 0 0 0\n") != 0) return 1;
+    snprintf(path,sizeof(path),"%s/diskstats",dir);
+    if (write_text(path,"8 0 sda 1 0 1 0 1 0 1 0 0 0 0\n") != 0) return 1;
+    if (cpu_system_collect(&context,&options,&first) != 0) return 1;
+    if (first.cpu_count != 3) { fprintf(stderr,"CPU hotplug was not enumerated\n"); return 1; }
+    for (i=0;i<first.cpu_count;i++) {
+        if ((first.cpus[i].id==0 || first.cpus[i].id==2 || first.cpus[i].id==3) &&
+            first.cpus[i].usage.status!=CPU_TELEMETRY_BASELINE) {
+            fprintf(stderr,"counter regression/hotplug must reset CPU baseline\n"); return 1;
+        }
+    }
+    if (first.network_count != 1 || first.network[0].metric.status != CPU_TELEMETRY_BASELINE ||
+        first.block_count != 1 || first.blocks[0].metric.status != CPU_TELEMETRY_BASELINE) {
+        fprintf(stderr,"network/block counter reset did not establish baseline\n"); return 1;
+    }
+
+    /* Malformed optional PSI and incoherent memory are isolated per domain. */
+    snprintf(path,sizeof(path),"%s/psi-cpu",dir);
+    if (write_text(path,"some avg10=bad avg60=0 avg300=0 total=1\n") != 0) return 1;
+    snprintf(path,sizeof(path),"%s/meminfo",dir);
+    if (write_text(path,"MemTotal: 18446744073709551615 kB\nMemAvailable: 1 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n") != 0) return 1;
+    if (cpu_system_collect(&context,&options,&second) != 0) return 1;
+    if (second.memory.metric.status != CPU_TELEMETRY_ERROR ||
+        second.psi_cpu.metric.status != CPU_TELEMETRY_ERROR) {
+        fprintf(stderr,"malformed memory/PSI fixtures were not reported as errors\n"); return 1;
+    }
     cpu_system_context_cleanup(&context);
     clear_fixture_env();
     {
