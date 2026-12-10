@@ -102,7 +102,8 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
         const char *p = line;
         uint64_t v[10] = {0}, total = 0, idle = 0, prev_total, prev_idle;
         unsigned int id;
-        int n = 0, i;
+        int n = 0;
+        size_t i;
         if (strncmp(line, "cpu ", 4) == 0) {
             char *q = line + 4, *qend;
             uint64_t av[8] = {0}, at = 0, ai = 0;
@@ -144,10 +145,10 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
             while (*p == ' ' || *p == '\t') ++p;
         }
         if (n < 4) { malformed = 1; continue; }
-        for (i = 0; i < 8 && i < n; ++i) {
+        for (i = 0; i < 8 && i < (size_t)n; ++i) {
             if (add_u64(total, v[i], &total) != 0) { malformed = 1; break; }
         }
-        if (i < n && i < 8) continue;
+        if (i < (size_t)n && i < 8) continue;
         for (i = 0; i < count; ++i) {
             if (current_ids[i] == id) { malformed = 1; break; }
         }
