@@ -8,7 +8,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 #include <unistd.h>
 #include <sys/types.h>
 #include <pwd.h>
@@ -40,6 +39,8 @@ static int sort_mode;
 static int selected;
 static int first_row;
 static char filter_text[96];
+
+static void hline_at(int y, int width);
 
 static int read_cpu_total(unsigned long long *out)
 {
@@ -87,6 +88,8 @@ static int read_process(pid_t pid, Proc *p, unsigned long long total_delta)
 
     right = strrchr(line, ')');
     if (!right || right[1] != ' ') return -1;
+    memset(p, 0, sizeof(*p));
+    p->pid = pid;
     tok = strtok_r(right + 2, " ", &save);
     while (tok) {
         switch (field) {
@@ -102,28 +105,12 @@ static int read_process(pid_t pid, Proc *p, unsigned long long total_delta)
         tok = strtok_r(NULL, " ", &save);
     }
     if (field < 25) return -1;
-
-    memset(p, 0, sizeof(*p));
-    p->pid = pid;
-    p->ppid = (pid_t)strtol(right + 2, NULL, 10);
-    /* Re-read the fields after zeroing the destination. */
-    save = NULL; field = 3;
-    tok = strtok_r(right + 2, " ", &save);
-    while (tok) {
-        if (field == 3) p->state = tok[0];
-        else if (field == 4) p->ppid = (pid_t)strtol(tok, NULL, 10);
-        else if (field == 14) utime = strtoull(tok, NULL, 10);
-        else if (field == 15) stime = strtoull(tok, NULL, 10);
-        else if (field == 22) start = strtoull(tok, NULL, 10);
-        else if (field == 24) rss_pages = strtol(tok, NULL, 10);
-        ++field; tok = strtok_r(NULL, " ", &save);
-    }
     p->ticks = utime + stime;
     p->starttime = start;
     p->rss_kb = rss_pages > 0 ? (long)((double)rss_pages * (double)sysconf(_SC_PAGESIZE) / 1024.0) : 0;
     if (total_delta && (unsigned long)pid < PID_CACHE && previous_ticks[pid] &&
         p->ticks >= previous_ticks[pid])
-        p->cpu = 100.0 * (double)(p->ticks - previous_ticks[pid]) / (double)total_delta;
+        p->cpu = 100.0 * (double)(p->ticks - previous_ticks[pid]) * (double)sysconf(_SC_NPROCESSORS_ONLN) / (double)total_delta;
     if (mem_total_kb > 0) p->mem = 100.0 * (double)p->rss_kb / (double)mem_total_kb;
     previous_ticks[pid] = p->ticks;
 
@@ -197,19 +184,9 @@ static int matches(const Proc *p)
            strstr(pid, filter_text);
 }
 
-static void draw_bar(int y, int x, int width, double value)
-{
-    int filled, i;
-    if (width < 1) return;
-    if (value < 0) value = 0;
-    if (value > 100) value = 100;
-    filled = (int)(value * width / 100.0);
-    for (i = 0; i < width; ++i) mvaddch(y, x + i, i < filled ? ACS_CKBOARD : ACS_BULLET);
-}
-
 static void draw(void)
 {
-    int h, w, y, visible, index = 0, shown = 0;
+    int h, w, y = 7, visible, index = 0, shown = 0;
     double load1 = 0, load5 = 0, load15 = 0;
     FILE *f;
     char line[128];
@@ -235,13 +212,13 @@ static void draw(void)
         if (index++ < first_row) continue;
         if (shown >= visible) break;
         y = 7 + shown;
-        if ((int)i == selected) attron(A_REVERSE);
+        if (index - 1 == selected) attron(A_REVERSE);
         mvprintw(y, 0, "%-7ld %-8.8s %1c %6.1f %6.1f %8.1f %7ld ",
                  (long)rows[i].pid, rows[i].user, rows[i].state,
                  rows[i].cpu, rows[i].mem, (double)rows[i].rss_kb / 1024.0,
                  (long)rows[i].ppid);
         if (w > 65) mvaddnstr(y, 57, rows[i].command, w - 58);
-        if ((int)i == selected) attroff(A_REVERSE);
+        if (index - 1 == selected) attroff(A_REVERSE);
         ++shown;
     }
     mvhline(h - 2, 0, ACS_HLINE, w);
@@ -328,7 +305,7 @@ int main(void)
         draw();
         key = getch();
         if (key == 'q' || key == KEY_F(10)) break;
-        if (key == KEY_DOWN) { ++selected; if (selected > LINES - 12) ++first_row; }
+        if (key == KEY_DOWN) { ++selected; if (selected >= first_row + LINES - 10) ++first_row; }
         else if (key == KEY_UP) { if (selected > 0) --selected; if (first_row > 0 && selected < first_row) --first_row; }
         else if (key == KEY_F(6)) sort_mode = (sort_mode + 1) % 3;
         else if (key == '/') prompt_filter();
