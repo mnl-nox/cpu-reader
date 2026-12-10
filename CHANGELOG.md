@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Planned / under review
+- Added the initial system telemetry API contract proposal for per-logical-CPU metrics, memory/swap/PSI, network and block I/O. This is design documentation only; no new telemetry API or metric is claimed as implemented.
+
 ### Added
 - Added a PTY smoke test for the interactive ncurses process monitor.
 - Added Open Source engineering comparisons and a CI/CD security threat model.
