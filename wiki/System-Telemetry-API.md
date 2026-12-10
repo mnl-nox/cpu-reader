@@ -69,7 +69,7 @@ An unavailable value is not zero. Check status before using a value. The API ass
 
 ## Ownership and concurrency
 
-The caller owns cpu_system_context_t, cpu_system_options_t and cpu_system_snapshot_t. The snapshot uses fixed bounded arrays, so it requires no heap allocation or destroy function. Context initialization/cleanup are explicit. A context and snapshot must not be accessed concurrently without external synchronization. Separate contexts can be used independently by separate threads.
+The caller owns cpu_system_context_t, cpu_system_options_t and cpu_system_snapshot_t. The snapshot uses fixed bounded arrays, so it requires no heap allocation or destroy function. Context initialization/cleanup are explicit; cpu_system_collect rejects a context that was not initialized or whose public element counts exceed the declared capacities. A context and snapshot must not be accessed concurrently without external synchronization. Separate contexts can be used independently by separate threads.
 
 Fixed bounds are 256 logical CPUs, 128 network interfaces and 128 block devices. Data beyond a bound is not silently appended; inspect the domain state and count. A future ABI revision may replace fixed arrays with opaque dynamically allocated snapshots.
 
