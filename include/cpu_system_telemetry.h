@@ -111,6 +111,9 @@ typedef struct {
 
 typedef struct {
     uint64_t timestamp_ns;
+    uint64_t aggregate_total;
+    uint64_t aggregate_idle;
+    int aggregate_valid;
     int include_loopback;
     size_t cpu_count;
     struct {
