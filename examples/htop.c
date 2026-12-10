@@ -307,9 +307,14 @@ static void draw(void)
         int swap_fill = system_snapshot.swap.metric.status == CPU_TELEMETRY_OK
                             ? (int)(system_snapshot.swap.used_percent / 10.0) : 0;
         size_t k;
-        if (ram_fill < 0) ram_fill = 0; if (ram_fill > 10) ram_fill = 10;
-        if (swap_fill < 0) swap_fill = 0; if (swap_fill > 10) swap_fill = 10;
-        for (k = 0; k < 10; ++k) { ram_bar[k] = k < (size_t)ram_fill ? '=' : '.'; swap_bar[k] = k < (size_t)swap_fill ? '=' : '.'; }
+        if (ram_fill < 0) ram_fill = 0;
+        if (ram_fill > 10) ram_fill = 10;
+        if (swap_fill < 0) swap_fill = 0;
+        if (swap_fill > 10) swap_fill = 10;
+        for (k = 0; k < 10; ++k) {
+            ram_bar[k] = k < (size_t)ram_fill ? '=' : '.';
+            swap_bar[k] = k < (size_t)swap_fill ? '=' : '.';
+        }
         ram_bar[10] = '\0'; swap_bar[10] = '\0';
         if (system_snapshot.swap.metric.status == CPU_TELEMETRY_OK)
             mvprintw(3, 0, "RAM [%s] %5.1f%%  Swap [%s] %5.1f%%",
@@ -330,7 +335,8 @@ static void draw(void)
         size_t k;
         if (system_snapshot.cpus[i].usage.status == CPU_TELEMETRY_OK) {
             fill = (int)(system_snapshot.cpus[i].usage.value / 10.0);
-            if (fill < 0) fill = 0; if (fill > 10) fill = 10;
+            if (fill < 0) fill = 0;
+            if (fill > 10) fill = 10;
             for (k = 0; k < 10; ++k) bar[k] = k < (size_t)fill ? '=' : '.';
             bar[10] = '\0';
             written = snprintf(cpu_line + used, sizeof(cpu_line) - used,
