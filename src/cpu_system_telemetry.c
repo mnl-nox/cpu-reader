@@ -107,8 +107,9 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
             int j;
             for (j = 0; j < 8; ++j) {
                 while (*q == ' ' || *q == '\t') ++q;
+                if (*q == '-' || *q == '+') break;
                 errno = 0; av[j] = strtoull(q, &qend, 10);
-                if (errno || qend == q) break;
+                if (errno || qend == q || (*qend && !isspace((unsigned char)*qend))) break;
                 q = qend;
             }
             if (j >= 4) {
@@ -142,6 +143,11 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
         for (i = 0; i < 8 && i < n; ++i) {
             if (add_u64(total, v[i], &total) != 0) { malformed = 1; break; }
         }
+        if (i < n && i < 8) continue;
+        for (i = 0; i < count; ++i) {
+            if (current_ids[i] == id) { malformed = 1; break; }
+        }
+        if (i < count) continue;
         if (add_u64(v[3], n > 4 ? v[4] : 0, &idle) != 0) { malformed = 1; continue; }
         if (count >= CPU_TELEMETRY_MAX_CPUS) { malformed = 1; continue; }
         current_ids[count] = id;
@@ -189,19 +195,27 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
                    stamp, "/proc/stat", "no valid per-CPU counters");
         return -1;
     }
-    if (aggregate_seen && ctx->aggregate_valid && aggregate_total >= ctx->aggregate_total &&
-        aggregate_idle >= ctx->aggregate_idle && aggregate_total > ctx->aggregate_total) {
+    if (aggregate_seen && ctx->aggregate_valid &&
+        aggregate_total >= ctx->aggregate_total &&
+        aggregate_idle >= ctx->aggregate_idle &&
+        aggregate_total > ctx->aggregate_total) {
         uint64_t dt = aggregate_total - ctx->aggregate_total;
         uint64_t di = aggregate_idle - ctx->aggregate_idle;
         if (di <= dt) {
+            metric_set(&s->cpu_metric,
+                       malformed ? CPU_TELEMETRY_PARTIAL : CPU_TELEMETRY_OK,
+                       CPU_TELEMETRY_UNIT_PERCENT, stamp, "/proc/stat",
+                       malformed ? "some CPU records were invalid" : "");
             s->cpu_metric.value = 100.0 * (double)(dt - di) / (double)dt;
-            metric_set(&s->cpu_metric, malformed ? CPU_TELEMETRY_PARTIAL : CPU_TELEMETRY_OK,
-                       CPU_TELEMETRY_UNIT_PERCENT, stamp, "/proc/stat", malformed ? "some CPU records were invalid" : "");
-            s->cpu_metric.value = 100.0 * (double)(dt - di) / (double)dt;
+        } else {
+            metric_set(&s->cpu_metric, CPU_TELEMETRY_ERROR,
+                       CPU_TELEMETRY_UNIT_PERCENT, stamp, "/proc/stat",
+                       "aggregate idle delta exceeds total delta");
         }
     } else {
-        metric_set(&s->cpu_metric, CPU_TELEMETRY_BASELINE, CPU_TELEMETRY_UNIT_PERCENT, stamp,
-                   "/proc/stat", "baseline aggregate sample");
+        metric_set(&s->cpu_metric, CPU_TELEMETRY_BASELINE,
+                   CPU_TELEMETRY_UNIT_PERCENT, stamp, "/proc/stat",
+                   "baseline, regressed, or unchanged aggregate counters");
     }
     ctx->cpu_count = count;
     {
