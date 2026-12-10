@@ -136,6 +136,24 @@ int main(void) {
         second.load.metric.status != CPU_TELEMETRY_ERROR) {
         fprintf(stderr,"malformed memory/PSI/load fixtures were not reported as errors\n"); return 1;
     }
+
+    {
+        char oversized[1400];
+        memcpy(oversized, "cpu0 ", 5);
+        memset(oversized + 5, '9', sizeof(oversized) - 5);
+        if (write_text(path, oversized) != 0) return 1;
+    }
+    snprintf(path,sizeof(path),"%s/stat",dir);
+    {
+        char oversized[1400];
+        memcpy(oversized, "cpu0 ", 5);
+        memset(oversized + 5, '9', sizeof(oversized) - 5);
+        if (write_text(path, oversized) != 0) return 1;
+    }
+    if (cpu_system_collect(&context,&options,&first) != 0 ||
+        first.cpu_metric.status != CPU_TELEMETRY_ERROR) {
+        fprintf(stderr,"truncated CPU counter line was accepted\\n"); return 1;
+    }
     cpu_system_context_cleanup(&context);
     clear_fixture_env();
     {
