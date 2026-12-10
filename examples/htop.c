@@ -96,6 +96,8 @@ static double update_process_sample(pid_t pid, unsigned long long starttime,
     size_t i;
     double usage = 0.0;
 
+    if (total_ticks == 0) return 0.0;
+
     for (i = 0; i < SAMPLE_CACHE_SIZE; ++i) {
         size_t index = (start + i) % SAMPLE_CACHE_SIZE;
         ProcSample *sample = &sample_cache[index];
