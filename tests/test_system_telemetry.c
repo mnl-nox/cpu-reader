@@ -92,7 +92,9 @@ int main(void) {
         first.memory.used_percent < 59.9 || first.memory.used_percent > 60.1 ||
         first.swap.used_percent < 39.9 || first.swap.used_percent > 40.1 ||
         first.load.metric.status != CPU_TELEMETRY_OK || first.load.runnable_tasks != 3 || first.load.total_tasks != 120 || first.load.last_pid != 4567 ||
-        first.cpus[0].frequency.status != CPU_TELEMETRY_OK || first.cpus[0].frequency.value < 2499.9 || first.cpus[0].frequency.value > 2500.1 ||\n        first.cpus[1].frequency.status != CPU_TELEMETRY_UNAVAILABLE ||\n        first.temperature.status != CPU_TELEMETRY_OK ||
+        first.cpus[0].frequency.status != CPU_TELEMETRY_OK || first.cpus[0].frequency.value < 2499.9 || first.cpus[0].frequency.value > 2500.1 ||
+        first.cpus[1].frequency.status != CPU_TELEMETRY_UNAVAILABLE ||
+        first.temperature.status != CPU_TELEMETRY_OK ||
         first.temperature.value < 41.9 || first.temperature.value > 42.1 ||
         first.psi_cpu.metric.status != CPU_TELEMETRY_OK) {
         fprintf(stderr, "first fixture snapshot violated expected baseline or metrics\n"); return 1;
