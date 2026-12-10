@@ -17,6 +17,7 @@ cd cpu-reader
 make clean
 make test
 make test-system-telemetry
+make test-process
 make htop
 python3 tests/test_htop_smoke.py
 make clean

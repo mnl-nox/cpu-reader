@@ -95,6 +95,6 @@ Configure overrides antes de iniciar threads e use arquivos de fixture controlad
 
 ## Limites da API atual
 
-A API existente fornece informações de CPU e uso agregado, temperatura/frequência opcionais, contagem runnable e diagnóstico. A coleta pública de uso por CPU lógica, memória/swap/PSI, rede e I/O por dispositivo é planejada, não deve ser inferida da interface GTK. Acompanhe o [roadmap](../doc/system-telemetry-roadmap.md).
+A API base mantém compatibilidade com os símbolos legados. A telemetria avançada está em [System-Telemetry-API.md](System-Telemetry-API.md); o inventário e as ações protegidas de processos estão em [Process-API.md](Process-API.md). Ambas as APIs permanecem beta e ainda não declaram ABI estável. A árvore de processos e a enumeração individual de threads estão em desenvolvimento.
 
 A biblioteca observa dados expostos pelo sistema operacional. Não fornece atestação criptográfica de hardware, kernel ou firmware, nem garante calibração física de sensores.
