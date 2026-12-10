@@ -1,6 +1,6 @@
 # Contrato proposto da API de telemetria de sistema
 
-**Estado:** proposta de engenharia — ainda não é uma API pública implementada.  
+**Estado:** contrato de engenharia em implementação experimental; a API inicial já existe em include/cpu_system_telemetry.h e src/cpu_system_telemetry.c, mas ainda não está estabilizada para ABI/release.  
 **Escopo:** item 1 do roadmap de entrega do CPU Reader.  
 **Compatibilidade:** aditiva; não altera layouts nem semântica dos símbolos legados em `cpu.h`.
 
@@ -98,9 +98,9 @@ Cada métrica deve expor fonte/interface, unidade, timestamp e estado. Strings d
 - A conversão de setores para bytes deve seguir a semântica documentada do kernel e ter overflow verificado.
 - Dispositivos virtuais, device-mapper, partições e discos físicos podem representar camadas sobrepostas; não somar todos automaticamente em um total sem política explícita para evitar dupla contagem.
 
-## 5. Forma de API a implementar
+## 5. Forma de API e estado da implementação
 
-A proposta é um cabeçalho dedicado, `include/cpu_system_telemetry.h`, com:
+A implementação inicial usa o cabeçalho dedicado, `include/cpu_system_telemetry.h`, com:
 
 1. enum de estado e enum de unidade;
 2. estruturas tipadas para CPU lógica, memória/swap, PSI, interface de rede e dispositivo de bloco;
@@ -110,7 +110,7 @@ A proposta é um cabeçalho dedicado, `include/cpu_system_telemetry.h`, com:
 6. funções explícitas de init/destroy do snapshot e de criação/destruição do contexto;
 7. função de coleta que retorna sucesso de montagem mesmo com métricas parciais, reservando erro de retorno para argumentos/estado global inválidos.
 
-Os nomes finais dos símbolos e layouts serão congelados somente depois de revisão da proposta e dos testes de contrato. Não adicionar os símbolos ao pacote nem ao pkg-config antes da implementação e validação.
+Os símbolos e layouts atuais são experimentais. A versão inicial usa arrays fixos limitados e estruturas caller-owned, em vez de contexto opaco e arrays alocados dinamicamente descritos na proposta original. Essa decisão reduz ownership oculto e simplifica a primeira ABI, mas aumenta o tamanho das estruturas; deverá ser revista antes da estabilidade ABI. O cabeçalho é instalado pelo pacote beta e os testes de consumidor estão sendo integrados.
 
 ## 6. Plano de implementação e gates
 
@@ -135,7 +135,9 @@ Cada fase deve atualizar changelog, arquitetura, guia de validação e este road
 - Sanitizar qualquer texto externo antes de renderizar em terminal.
 - A coleta deve funcionar com privilégios do usuário normal; permissões restritas resultam em estado explícito.
 
-## 8. Critério de conclusão do item 1
+## 8. Estado atual e critério de conclusão do item 1
+
+A primeira implementação de coletores e o teste de fixtures estão em andamento na PR #57. Ainda faltam validação completa de parsers, integração dos frontends, revisão de API/ABI e aprovação de todos os workflows. Portanto, o item 1 não está concluído.
 
 O item 1 só será considerado entregue quando todos os domínios definidos na seção 2 estiverem implementados na biblioteca pública, cobertos por fixtures determinísticas e integrados aos frontends suportados; a API legada permanecer compatível; todos os gates de CI passarem; a documentação e o changelog refletirem exatamente o comportamento implementado; e o PR de entrega for mesclado.
 
