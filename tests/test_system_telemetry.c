@@ -50,7 +50,7 @@ int main(void) {
     if (!mkdtemp(dir)) { perror("mkdtemp"); return 1; }
     if (set_fixture_env(dir) != 0) return 1;
 #define WRITE(file, body) do { snprintf(path,sizeof(path),"%s/%s",dir,file); if(write_text(path,body)!=0){perror(file);return 1;} } while(0)
-    WRITE("stat", "cpu 100 0 50 850 0 0 0 0\ncpu0 50 0 25 425 0 0 0 0\ncpu2 50 0 25 425 0 0 0 0\n");
+    WRITE("stat", "cpu 100 0 50 850 0 0 0 0 0 0\ncpu0 50 0 25 425 0 0 0 0 0 0\ncpu2 50 0 25 425 0 0 0 0 0 0\n");
     WRITE("loadavg", "1.25 0.75 0.50 3/120 4567\n");
     WRITE("meminfo", "MemTotal: 1000 kB\nMemAvailable: 400 kB\nMemFree: 300 kB\nSwapTotal: 100 kB\nSwapFree: 60 kB\n");
     WRITE("netdev", "Inter-| Receive | Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n eth0: 1000 1 0 0 0 0 0 0 2000 1 0 0 0 0 0 0\n lo: 100 1 0 0 0 0 0 0 200 1 0 0 0 0 0 0\n");
@@ -98,7 +98,7 @@ int main(void) {
         fprintf(stderr, "first fixture snapshot violated expected baseline or metrics\n"); return 1;
     }
     snprintf(path,sizeof(path),"%s/stat",dir);
-    if (write_text(path,"cpu 150 0 70 880 0 0 0 0\ncpu0 75 0 35 440 0 0 0 0\ncpu2 75 0 35 440 0 0 0 0\n") != 0) return 1;
+    if (write_text(path,"cpu 150 0 70 880 0 0 0 0 0 0\ncpu0 75 0 35 440 0 0 0 0 0 0\ncpu2 75 0 35 440 0 0 0 0 0 0\n") != 0) return 1;
     snprintf(path,sizeof(path),"%s/netdev",dir);
     if (write_text(path,"Inter-| Receive | Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n eth0: 3000 1 0 0 0 0 0 0 6000 1 0 0 0 0 0 0\n lo: 300 1 0 0 0 0 0 0 600 1 0 0 0 0 0 0\n") != 0) return 1;
     snprintf(path,sizeof(path),"%s/diskstats",dir);
@@ -129,7 +129,7 @@ int main(void) {
 
     /* Counter regressions establish a new baseline; a hotplugged CPU is new. */
     snprintf(path,sizeof(path),"%s/stat",dir);
-    if (write_text(path,"cpu 10 0 5 85 0 0 0 0\ncpu0 5 0 2 43 0 0 0 0\ncpu2 5 0 3 42 0 0 0 0\ncpu3 0 0 0 1 0 0 0 0\n") != 0) return 1;
+    if (write_text(path,"cpu 10 0 5 85 0 0 0 0 0 0\ncpu0 5 0 2 43 0 0 0 0 0 0\ncpu2 5 0 3 42 0 0 0 0 0 0\ncpu3 0 0 0 1 0 0 0 0 0 0\n") != 0) return 1;
     snprintf(path,sizeof(path),"%s/netdev",dir);
     if (write_text(path,"Inter-| Receive | Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n eth0: 10 1 0 0 0 0 0 0 20 1 0 0 0 0 0 0\n") != 0) return 1;
     snprintf(path,sizeof(path),"%s/diskstats",dir);
