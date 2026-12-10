@@ -277,59 +277,139 @@ static int find_net_previous(const cpu_system_context_t *ctx,const char *name,ui
     size_t i; for(i=0;i<ctx->network_count;i++) if(!strcmp(ctx->network[i].name,name)){*rx=ctx->network[i].rx;*tx=ctx->network[i].tx;return 0;} return -1;
 }
 
-static void read_network_domain(const cpu_system_context_t *ctx,const cpu_system_options_t *opt,cpu_system_snapshot_t *s,uint64_t stamp) {
-    FILE *f=fopen(env_path("CPU_READER_NET_DEV_PATH","/proc/net/dev"),"r"); char line[512];
-    if(!f){metric_set(&s->network_metric,CPU_TELEMETRY_UNAVAILABLE,CPU_TELEMETRY_UNIT_BYTES_PER_SECOND,stamp,"/proc/net/dev",strerror(errno));return;}
-    (void)fgets(line,sizeof(line),f); (void)fgets(line,sizeof(line),f);
-    while(fgets(line,sizeof(line),f)) {
-        char *colon=strchr(line,':'), name[CPU_TELEMETRY_NAME_MAX]; unsigned long long rx,tx,discard[14];
-        uint64_t prx,ptx; int n;
-        if(!colon) continue; *colon='\0';
-        if(sscanf(line," %63s",name)!=1 || (!opt->include_loopback && !strcmp(name,"lo"))) continue;
-        n=sscanf(colon+1," %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu",
-          &rx,&discard[0],&discard[1],&discard[2],&discard[3],&discard[4],&discard[5],&discard[6],
-          &tx,&discard[7],&discard[8],&discard[9],&discard[10],&discard[11],&discard[12],&discard[13]);
-        if(n!=16 || s->network_count>=CPU_TELEMETRY_MAX_INTERFACES) continue;
-        cpu_telemetry_network_t *v=&s->network[s->network_count++];
-        memset(v,0,sizeof(*v)); snprintf(v->name,sizeof(v->name),"%s",name); v->rx_bytes=rx; v->tx_bytes=tx;
-        if(find_net_previous(ctx,name,&prx,&ptx)==0 && stamp>ctx->timestamp_ns && rx>=prx && tx>=ptx) {
-            double sec=(double)(stamp-ctx->timestamp_ns)/1e9;
-            v->rx_bytes_per_second=(double)(rx-prx)/sec; v->tx_bytes_per_second=(double)(tx-ptx)/sec;
-            metric_set(&v->metric,CPU_TELEMETRY_OK,CPU_TELEMETRY_UNIT_BYTES_PER_SECOND,stamp,"/proc/net/dev","");
-        } else metric_set(&v->metric,CPU_TELEMETRY_BASELINE,CPU_TELEMETRY_UNIT_BYTES_PER_SECOND,stamp,"/proc/net/dev","baseline, interface reset, or interface newly observed");
+static void read_network_domain(const cpu_system_context_t *ctx,
+                                const cpu_system_options_t *opt,
+                                cpu_system_snapshot_t *s, uint64_t stamp) {
+    FILE *f = fopen(env_path("CPU_READER_NET_DEV_PATH", "/proc/net/dev"), "r");
+    char line[512];
+    int malformed = 0;
+    if (!f) {
+        metric_set(&s->network_metric, CPU_TELEMETRY_UNAVAILABLE,
+                   CPU_TELEMETRY_UNIT_BYTES_PER_SECOND, stamp, "/proc/net/dev",
+                   strerror(errno));
+        return;
+    }
+    if (!fgets(line, sizeof(line), f) || !fgets(line, sizeof(line), f)) {
+        fclose(f);
+        metric_set(&s->network_metric, CPU_TELEMETRY_ERROR,
+                   CPU_TELEMETRY_UNIT_BYTES_PER_SECOND, stamp, "/proc/net/dev",
+                   "network statistics header is truncated");
+        return;
+    }
+    while (fgets(line, sizeof(line), f)) {
+        char *colon = strchr(line, ':');
+        char name[CPU_TELEMETRY_NAME_MAX], *save = NULL, *token;
+        uint64_t counters[16];
+        size_t n = 0;
+        uint64_t previous_rx, previous_tx;
+        cpu_telemetry_network_t *v;
+        if (!colon) { malformed = 1; continue; }
+        *colon = '\0';
+        if (sscanf(line, " %63s", name) != 1) { malformed = 1; continue; }
+        if (!opt->include_loopback && strcmp(name, "lo") == 0) continue;
+        token = strtok_r(colon + 1, " \t\r\n", &save);
+        while (token && n < 16) {
+            if (parse_u64(token, &counters[n]) != 0) break;
+            ++n;
+            token = strtok_r(NULL, " \t\r\n", &save);
+        }
+        if (n != 16 || token != NULL) { malformed = 1; continue; }
+        if (s->network_count >= CPU_TELEMETRY_MAX_INTERFACES) { malformed = 1; continue; }
+        v = &s->network[s->network_count++];
+        memset(v, 0, sizeof(*v));
+        snprintf(v->name, sizeof(v->name), "%s", name);
+        v->rx_bytes = counters[0];
+        v->tx_bytes = counters[8];
+        if (find_net_previous(ctx, name, &previous_rx, &previous_tx) == 0 &&
+            stamp > ctx->timestamp_ns && v->rx_bytes >= previous_rx &&
+            v->tx_bytes >= previous_tx) {
+            double seconds = (double)(stamp - ctx->timestamp_ns) / 1e9;
+            v->rx_bytes_per_second = (double)(v->rx_bytes - previous_rx) / seconds;
+            v->tx_bytes_per_second = (double)(v->tx_bytes - previous_tx) / seconds;
+            metric_set(&v->metric, CPU_TELEMETRY_OK,
+                       CPU_TELEMETRY_UNIT_BYTES_PER_SECOND, stamp,
+                       "/proc/net/dev", "");
+        } else {
+            metric_set(&v->metric, CPU_TELEMETRY_BASELINE,
+                       CPU_TELEMETRY_UNIT_BYTES_PER_SECOND, stamp,
+                       "/proc/net/dev", "baseline, interface reset, or new interface");
+        }
     }
     fclose(f);
-    metric_set(&s->network_metric, s->network_count ? CPU_TELEMETRY_OK : CPU_TELEMETRY_UNAVAILABLE, CPU_TELEMETRY_UNIT_BYTES_PER_SECOND, stamp, "/proc/net/dev", s->network_count ? "" : "no network interfaces found");
+    metric_set(&s->network_metric,
+               s->network_count == 0 ? CPU_TELEMETRY_UNAVAILABLE :
+               malformed ? CPU_TELEMETRY_PARTIAL : CPU_TELEMETRY_OK,
+               CPU_TELEMETRY_UNIT_BYTES_PER_SECOND, stamp, "/proc/net/dev",
+               malformed ? "some interface records were invalid or exceeded limits" :
+               s->network_count ? "" : "no network interfaces found");
 }
 
 static int find_block_previous(const cpu_system_context_t *ctx,const char *name,uint64_t *r,uint64_t *w) {
     size_t i; for(i=0;i<ctx->block_count;i++) if(!strcmp(ctx->blocks[i].name,name)){*r=ctx->blocks[i].read_bytes;*w=ctx->blocks[i].written_bytes;return 0;} return -1;
 }
 
-static void read_block_domain(const cpu_system_context_t *ctx,cpu_system_snapshot_t *s,uint64_t stamp) {
-    FILE *f=fopen(env_path("CPU_READER_DISKSTATS_PATH","/proc/diskstats"),"r"); char line[512];
-    if(!f){metric_set(&s->block_metric,CPU_TELEMETRY_UNAVAILABLE,CPU_TELEMETRY_UNIT_BYTES_PER_SECOND,stamp,"/proc/diskstats",strerror(errno));return;}
-    while(fgets(line,sizeof(line),f)) {
-        unsigned int major,minor; char name[CPU_TELEMETRY_NAME_MAX];
-        unsigned long long reads, sectors_read, writes, sectors_written, rest[8];
-        int n=sscanf(line,"%u %u %63s %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu",
-          &major,&minor,name,&reads,&rest[0],&sectors_read,&rest[1],&writes,&rest[2],&sectors_written,
-          &rest[3],&rest[4],&rest[5],&rest[6]);
-        uint64_t rb,wb,pr,pw;
-        (void)major;(void)minor;
-        if(n<10 || s->block_count>=CPU_TELEMETRY_MAX_BLOCK_DEVICES) continue;
-        if(sectors_read>UINT64_MAX/512ULL || sectors_written>UINT64_MAX/512ULL) continue;
-        rb=(uint64_t)sectors_read*512ULL; wb=(uint64_t)sectors_written*512ULL;
-        cpu_telemetry_block_t *v=&s->blocks[s->block_count++]; memset(v,0,sizeof(*v));
-        snprintf(v->name,sizeof(v->name),"%s",name); v->read_bytes=rb; v->written_bytes=wb;
-        if(find_block_previous(ctx,name,&pr,&pw)==0 && stamp>ctx->timestamp_ns && rb>=pr && wb>=pw) {
-            double sec=(double)(stamp-ctx->timestamp_ns)/1e9;
-            v->read_bytes_per_second=(double)(rb-pr)/sec; v->written_bytes_per_second=(double)(wb-pw)/sec;
-            metric_set(&v->metric,CPU_TELEMETRY_OK,CPU_TELEMETRY_UNIT_BYTES_PER_SECOND,stamp,"/proc/diskstats","");
-        } else metric_set(&v->metric,CPU_TELEMETRY_BASELINE,CPU_TELEMETRY_UNIT_BYTES_PER_SECOND,stamp,"/proc/diskstats","baseline, device reset, or device newly observed");
+static void read_block_domain(const cpu_system_context_t *ctx,
+                               cpu_system_snapshot_t *s, uint64_t stamp) {
+    FILE *f = fopen(env_path("CPU_READER_DISKSTATS_PATH", "/proc/diskstats"), "r");
+    char line[512];
+    int malformed = 0;
+    if (!f) {
+        metric_set(&s->block_metric, CPU_TELEMETRY_UNAVAILABLE,
+                   CPU_TELEMETRY_UNIT_BYTES_PER_SECOND, stamp, "/proc/diskstats",
+                   strerror(errno));
+        return;
+    }
+    while (fgets(line, sizeof(line), f)) {
+        unsigned int major, minor;
+        char name[CPU_TELEMETRY_NAME_MAX], *save = NULL, *token, *cursor;
+        uint64_t values[16];
+        size_t n = 0;
+        int consumed = 0;
+        uint64_t read_bytes, written_bytes, previous_read, previous_written;
+        cpu_telemetry_block_t *v;
+        if (sscanf(line, "%u %u %63s %n", &major, &minor, name, &consumed) != 3 ||
+            consumed <= 0) { malformed = 1; continue; }
+        (void)major; (void)minor;
+        cursor = line + consumed;
+        token = strtok_r(cursor, " \t\r\n", &save);
+        while (token && n < 16) {
+            if (parse_u64(token, &values[n]) != 0) break;
+            ++n;
+            token = strtok_r(NULL, " \t\r\n", &save);
+        }
+        if (n < 7 || token != NULL) { malformed = 1; continue; }
+        if (values[2] > UINT64_MAX / 512ULL ||
+            values[6] > UINT64_MAX / 512ULL) { malformed = 1; continue; }
+        if (s->block_count >= CPU_TELEMETRY_MAX_BLOCK_DEVICES) { malformed = 1; continue; }
+        read_bytes = values[2] * 512ULL;
+        written_bytes = values[6] * 512ULL;
+        v = &s->blocks[s->block_count++];
+        memset(v, 0, sizeof(*v));
+        snprintf(v->name, sizeof(v->name), "%s", name);
+        v->read_bytes = read_bytes;
+        v->written_bytes = written_bytes;
+        if (find_block_previous(ctx, name, &previous_read, &previous_written) == 0 &&
+            stamp > ctx->timestamp_ns && read_bytes >= previous_read &&
+            written_bytes >= previous_written) {
+            double seconds = (double)(stamp - ctx->timestamp_ns) / 1e9;
+            v->read_bytes_per_second = (double)(read_bytes - previous_read) / seconds;
+            v->written_bytes_per_second = (double)(written_bytes - previous_written) / seconds;
+            metric_set(&v->metric, CPU_TELEMETRY_OK,
+                       CPU_TELEMETRY_UNIT_BYTES_PER_SECOND, stamp,
+                       "/proc/diskstats", "");
+        } else {
+            metric_set(&v->metric, CPU_TELEMETRY_BASELINE,
+                       CPU_TELEMETRY_UNIT_BYTES_PER_SECOND, stamp,
+                       "/proc/diskstats", "baseline, device reset, or new device");
+        }
     }
     fclose(f);
-    metric_set(&s->block_metric, s->block_count ? CPU_TELEMETRY_OK : CPU_TELEMETRY_UNAVAILABLE, CPU_TELEMETRY_UNIT_BYTES_PER_SECOND, stamp, "/proc/diskstats", s->block_count ? "" : "no block devices found");
+    metric_set(&s->block_metric,
+               s->block_count == 0 ? CPU_TELEMETRY_UNAVAILABLE :
+               malformed ? CPU_TELEMETRY_PARTIAL : CPU_TELEMETRY_OK,
+               CPU_TELEMETRY_UNIT_BYTES_PER_SECOND, stamp, "/proc/diskstats",
+               malformed ? "some device records were invalid or exceeded limits" :
+               s->block_count ? "" : "no block devices found");
 }
 
 static void save_rate_context(cpu_system_context_t *ctx,
