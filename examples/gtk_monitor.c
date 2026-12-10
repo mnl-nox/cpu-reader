@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "cpu.h"
+#include "cpu_system_telemetry.h"
 #include <gtk/gtk.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,7 +13,7 @@
 #define APP_VERSION "0.1.0"
 #endif
 
-#define MAX_CPUS 1024
+#define MAX_CPUS CPU_TELEMETRY_MAX_CPUS
 
 typedef struct {
     unsigned long long total;
@@ -23,7 +24,6 @@ typedef struct {
 typedef struct {
     GtkWidget *label;
     GtkWidget *bar;
-    CpuSample previous;
 } CoreRow;
 
 typedef struct {
@@ -34,8 +34,9 @@ typedef struct {
     GtkWidget *cores_grid;
     CoreRow cores[MAX_CPUS];
     int core_count;
-    uint64_t previous_rx, previous_tx;
-    int network_sample_valid;
+    cpu_system_context_t telemetry_context;
+    cpu_system_options_t telemetry_options;
+    cpu_system_snapshot_t telemetry;
     guint refresh_source;
 } Dashboard;
 
@@ -67,57 +68,6 @@ static GtkWidget *card(const char *title, GtkWidget *value) {
     return frame;
 }
 
-static int read_cpu_samples(CpuSample samples[MAX_CPUS], int *count,
-                            float *aggregate) {
-    FILE *file = fopen("/proc/stat", "r");
-    char line[512];
-    int found = 0;
-    unsigned long long total, user, nice, system, idle, iowait;
-    unsigned long long irq, softirq, steal, guest, guest_nice;
-    if (!file) return -1;
-
-    *aggregate = -1.0f;
-    while (fgets(line, sizeof(line), file)) {
-        if (strncmp(line, "cpu ", 4) == 0) {
-            int n = sscanf(line, "cpu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu",
-                &user, &nice, &system, &idle, &iowait, &irq, &softirq, &steal,
-                &guest, &guest_nice);
-            if (n >= 4) {
-                total = user + nice + system + idle + iowait + irq + softirq + steal;
-                (void)guest; (void)guest_nice;
-                /* The first read is a baseline, not a meaningful percentage. */
-                static unsigned long long prev_total, prev_idle;
-                static int prev_valid;
-                if (prev_valid && total > prev_total && idle + iowait >= prev_idle) {
-                    unsigned long long dt = total - prev_total;
-                    unsigned long long di = idle + iowait - prev_idle;
-                    *aggregate = 100.0f * (float)(dt - (di > dt ? dt : di)) / (float)dt;
-                }
-                prev_total = total;
-                prev_idle = idle + iowait;
-                prev_valid = 1;
-            }
-            continue;
-        }
-        if (strncmp(line, "cpu", 3) == 0 && line[3] >= '0' && line[3] <= '9') {
-            unsigned int id;
-            int n = sscanf(line, "cpu%u %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu",
-                &id, &user, &nice, &system, &idle, &iowait, &irq, &softirq, &steal,
-                &guest, &guest_nice);
-            if (n >= 5 && id < MAX_CPUS) {
-                CpuSample *s = &samples[id];
-                s->total = user + nice + system + idle + iowait + irq + softirq + steal;
-                s->idle = idle + iowait;
-                s->valid = 1;
-                if ((int)id + 1 > found) found = (int)id + 1;
-            }
-        }
-    }
-    fclose(file);
-    *count = found;
-    return 0;
-}
-
 static void format_bytes(uint64_t bytes, char *out, size_t size) {
     const char *units[] = {"B", "KiB", "MiB", "GiB", "TiB"};
     double value = (double)bytes;
@@ -130,47 +80,27 @@ static void format_bytes(uint64_t bytes, char *out, size_t size) {
 }
 
 static void update_memory(Dashboard *d) {
-    FILE *file = fopen("/proc/meminfo", "r");
-    char line[256], text[256];
-    unsigned long long total = 0, available = 0, swap_total = 0, swap_free = 0;
-    if (!file) {
-        set_value(d->memory_label, "Indisponível");
-        set_value(d->swap_label, "Indisponível");
-        gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(d->memory_bar), 0.0);
-        gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(d->swap_bar), 0.0);
-        return;
-    }
-    while (fgets(line, sizeof(line), file)) {
-        unsigned long long value;
-        if (sscanf(line, "MemTotal: %llu kB", &value) == 1) total = value;
-        else if (sscanf(line, "MemAvailable: %llu kB", &value) == 1) available = value;
-        else if (sscanf(line, "SwapTotal: %llu kB", &value) == 1) swap_total = value;
-        else if (sscanf(line, "SwapFree: %llu kB", &value) == 1) swap_free = value;
-    }
-    fclose(file);
-    if (total > 0 && available <= total) {
-        double used = 100.0 * (double)(total - available) / (double)total;
-        snprintf(text, sizeof(text), "%.1f%% usado · ", used);
-        char a[32], b[32];
-        format_bytes((total - available) * 1024ULL, a, sizeof(a));
-        format_bytes(total * 1024ULL, b, sizeof(b));
-        snprintf(text + strlen(text), sizeof(text) - strlen(text), "%s / %s", a, b);
+    const cpu_telemetry_memory_t *m = &d->telemetry.memory;
+    const cpu_telemetry_swap_t *sw = &d->telemetry.swap;
+    char text[256], used_text[32], total_text[32];
+    if (m->metric.status == CPU_TELEMETRY_OK || m->metric.status == CPU_TELEMETRY_PARTIAL) {
+        format_bytes(m->used_bytes, used_text, sizeof(used_text));
+        format_bytes(m->total_bytes, total_text, sizeof(total_text));
+        snprintf(text, sizeof(text), "%.1f%% usado · %s / %s", m->used_percent, used_text, total_text);
         set_value(d->memory_label, text);
-        gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(d->memory_bar), used / 100.0);
+        gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(d->memory_bar), m->used_percent / 100.0);
     } else {
         set_value(d->memory_label, "Indisponível");
         gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(d->memory_bar), 0.0);
     }
-    if (swap_total > 0 && swap_free <= swap_total) {
-        double used = 100.0 * (double)(swap_total - swap_free) / (double)swap_total;
-        char a[32], b[32];
-        format_bytes((swap_total - swap_free) * 1024ULL, a, sizeof(a));
-        format_bytes(swap_total * 1024ULL, b, sizeof(b));
-        snprintf(text, sizeof(text), "%.1f%% usado · %s / %s", used, a, b);
+    if (sw->metric.status == CPU_TELEMETRY_OK) {
+        format_bytes(sw->used_bytes, used_text, sizeof(used_text));
+        format_bytes(sw->total_bytes, total_text, sizeof(total_text));
+        snprintf(text, sizeof(text), "%.1f%% usado · %s / %s", sw->used_percent, used_text, total_text);
         set_value(d->swap_label, text);
-        gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(d->swap_bar), used / 100.0);
+        gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(d->swap_bar), sw->used_percent / 100.0);
     } else {
-        set_value(d->swap_label, swap_total == 0 ? "Sem swap configurada" : "Indisponível");
+        set_value(d->swap_label, sw->metric.status == CPU_TELEMETRY_UNAVAILABLE ? "Sem swap ou fonte indisponível" : "Indisponível");
         gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(d->swap_bar), 0.0);
     }
 }
@@ -194,124 +124,90 @@ static void update_load(Dashboard *d) {
 
 static void update_disk(Dashboard *d) {
     struct statvfs fs;
-    char text[256], used_text[32], total_text[32];
+    char text[256], used_text[32], total_text[32], read_text[32], write_text[32];
+    double read_rate = 0.0, write_rate = 0.0;
+    size_t i;
     if (statvfs("/", &fs) != 0 || fs.f_blocks == 0) {
-        set_value(d->disk_label, "Uso do disco raiz indisponível");
+        set_value(d->disk_label, "Capacidade do filesystem raiz indisponível");
         return;
     }
-    uint64_t total = (uint64_t)fs.f_blocks * fs.f_frsize;
-    uint64_t free_bytes = (uint64_t)fs.f_bavail * fs.f_frsize;
-    uint64_t used = total > free_bytes ? total - free_bytes : 0;
-    format_bytes(used, used_text, sizeof(used_text));
-    format_bytes(total, total_text, sizeof(total_text));
-    snprintf(text, sizeof(text), "Raiz (/): %s / %s (%.1f%% usado)",
-             used_text, total_text, total ? 100.0 * (double)used / (double)total : 0.0);
-    set_value(d->disk_label, text);
+    {
+        uint64_t total = (uint64_t)fs.f_blocks * fs.f_frsize;
+        uint64_t free_bytes = (uint64_t)fs.f_bavail * fs.f_frsize;
+        uint64_t used = total > free_bytes ? total - free_bytes : 0;
+        format_bytes(used, used_text, sizeof(used_text));
+        format_bytes(total, total_text, sizeof(total_text));
+        for (i = 0; i < d->telemetry.block_count; ++i) {
+            if (d->telemetry.blocks[i].metric.status == CPU_TELEMETRY_OK) {
+                read_rate += d->telemetry.blocks[i].read_bytes_per_second;
+                write_rate += d->telemetry.blocks[i].written_bytes_per_second;
+            }
+        }
+        format_bytes((uint64_t)read_rate, read_text, sizeof(read_text));
+        format_bytes((uint64_t)write_rate, write_text, sizeof(write_text));
+        snprintf(text, sizeof(text), "Filesystem /: %s / %s · I/O leitura/escrita: %s/s / %s/s",
+                 used_text, total_text, read_text, write_text);
+        set_value(d->disk_label, text);
+    }
 }
 
 static void update_network(Dashboard *d) {
-    FILE *f = fopen("/proc/net/dev", "r");
-    char line[512], name[64], text[256];
-    uint64_t rx = 0, tx = 0;
-    int valid = 0;
-    if (!f) {
+    double rx = 0.0, tx = 0.0;
+    char rx_text[32], tx_text[32], text[256];
+    size_t i;
+    if (d->telemetry.network_metric.status == CPU_TELEMETRY_UNAVAILABLE) {
         set_value(d->network_label, "Estatísticas de rede indisponíveis");
         return;
     }
-    (void)fgets(line, sizeof(line), f);
-    (void)fgets(line, sizeof(line), f);
-    while (fgets(line, sizeof(line), f)) {
-        unsigned long long rxb, rxp, rxe, rxd, rxf, rxfr, rxco, rxmu;
-        unsigned long long txb, txp, txe, txd, txf, txco, txca, txmu;
-        char *colon = strchr(line, ':');
-        if (!colon) continue;
-        *colon = '\0';
-        if (sscanf(line, " %63s", name) != 1 || strcmp(name, "lo") == 0) continue;
-        if (sscanf(colon + 1, " %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu",
-            &rxb, &rxp, &rxe, &rxd, &rxf, &rxfr, &rxco, &rxmu,
-            &txb, &txp, &txe, &txd, &txf, &txco, &txca, &txmu) == 16) {
-            rx += rxb; tx += txb; valid = 1;
+    for (i = 0; i < d->telemetry.network_count; ++i) {
+        if (d->telemetry.network[i].metric.status == CPU_TELEMETRY_OK) {
+            rx += d->telemetry.network[i].rx_bytes_per_second;
+            tx += d->telemetry.network[i].tx_bytes_per_second;
         }
     }
-    fclose(f);
-    if (!valid) {
-        set_value(d->network_label, "Interfaces de rede indisponíveis");
-        return;
-    }
-    if (d->network_sample_valid && rx >= d->previous_rx && tx >= d->previous_tx) {
-        char r[32], t[32];
-        format_bytes(rx - d->previous_rx, r, sizeof(r));
-        format_bytes(tx - d->previous_tx, t, sizeof(t));
-        snprintf(text, sizeof(text), "Recebido: %s/s · Enviado: %s/s", r, t);
-    } else {
-        snprintf(text, sizeof(text), "Coletando amostra de rede…");
-    }
-    d->previous_rx = rx;
-    d->previous_tx = tx;
-    d->network_sample_valid = 1;
+    format_bytes((uint64_t)rx, rx_text, sizeof(rx_text));
+    format_bytes((uint64_t)tx, tx_text, sizeof(tx_text));
+    snprintf(text, sizeof(text), "RX: %s/s · TX: %s/s · interfaces: %lu",
+             rx_text, tx_text, (unsigned long)d->telemetry.network_count);
     set_value(d->network_label, text);
 }
 
 static void update_cores(Dashboard *d) {
-    CpuSample samples[MAX_CPUS] = {{0}};
-    int count = 0, i;
-    float aggregate = -1.0f;
+    int i;
     char text[128];
-    if (read_cpu_samples(samples, &count, &aggregate) != 0) {
-        set_value(d->usage_value, "Indisponível");
-        gtk_progress_bar_set_text(GTK_PROGRESS_BAR(d->usage_bar), "Sem dados");
-        return;
-    }
-    if (aggregate >= 0.0f && aggregate <= 100.0f) {
-        snprintf(text, sizeof(text), "%.1f%%", aggregate);
-        set_value(d->usage_value, text);
-        gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(d->usage_bar), aggregate / 100.0);
-        gtk_progress_bar_set_text(GTK_PROGRESS_BAR(d->usage_bar), text);
-    } else {
-        set_value(d->usage_value, "Aguardando amostra");
-        gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(d->usage_bar), 0.0);
-        gtk_progress_bar_set_text(GTK_PROGRESS_BAR(d->usage_bar), "Aguardando amostra");
-    }
-    for (i = 0; i < d->core_count; i++) {
+    for (i = 0; i < d->core_count; ++i) {
         CoreRow *row = &d->cores[i];
-        if (i >= count || !samples[i].valid) {
+        const cpu_telemetry_cpu_t *cpu = &d->telemetry.cpus[i];
+        if (i >= (int)d->telemetry.cpu_count) {
             set_value(row->label, "Offline / indisponível");
             gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(row->bar), 0.0);
             gtk_progress_bar_set_text(GTK_PROGRESS_BAR(row->bar), "—");
             continue;
         }
-        if (row->previous.valid && samples[i].total > row->previous.total &&
-            samples[i].idle >= row->previous.idle) {
-            unsigned long long dt = samples[i].total - row->previous.total;
-            unsigned long long di = samples[i].idle - row->previous.idle;
-            float usage = 100.0f * (float)(dt - (di > dt ? dt : di)) / (float)dt;
-            if (usage < 0.0f) usage = 0.0f;
-            if (usage > 100.0f) usage = 100.0f;
-            snprintf(text, sizeof(text), "CPU %d · %.1f%%", i, usage);
+        if (cpu->usage.status == CPU_TELEMETRY_OK) {
+            snprintf(text, sizeof(text), "CPU %u · %.1f%%", cpu->id, cpu->usage.value);
             set_value(row->label, text);
-            snprintf(text, sizeof(text), "%.1f%%", usage);
-            gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(row->bar), usage / 100.0);
+            snprintf(text, sizeof(text), "%.1f%%", cpu->usage.value);
+            gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(row->bar), cpu->usage.value / 100.0);
             gtk_progress_bar_set_text(GTK_PROGRESS_BAR(row->bar), text);
         } else {
-            snprintf(text, sizeof(text), "CPU %d · aguardando amostra", i);
+            snprintf(text, sizeof(text), "CPU %u · aguardando amostra", cpu->id);
             set_value(row->label, text);
             gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(row->bar), 0.0);
             gtk_progress_bar_set_text(GTK_PROGRESS_BAR(row->bar), "—");
         }
-        row->previous = samples[i];
     }
 }
 
 static void update_dashboard(Dashboard *d) {
-    cpu_info_t *info = cpu_get_info();
-    float temperature = cpu_get_temperature();
-    float frequency = cpu_get_clock_speed();
+    cpu_info_t *info;
     char text[320];
-
+    (void)cpu_system_collect(&d->telemetry_context, &d->telemetry_options, &d->telemetry);
+    info = cpu_get_info();
     if (info) {
         set_value(d->model, info->model[0] ? info->model : "Modelo indisponível");
-        snprintf(text, sizeof(text), "%s", info->physical_cores > 0 ? "" : "Indisponível");
         if (info->physical_cores > 0) snprintf(text, sizeof(text), "%d", info->physical_cores);
+        else snprintf(text, sizeof(text), "Indisponível");
         set_value(d->physical_cores, text);
         if (info->logical_processors > 0) snprintf(text, sizeof(text), "%d", info->logical_processors);
         else snprintf(text, sizeof(text), "Indisponível");
@@ -324,11 +220,14 @@ static void update_dashboard(Dashboard *d) {
         snprintf(text, sizeof(text), "Falha ao consultar CPU: %s", cpu_get_last_error());
         set_value(d->model, text);
     }
-    if (temperature >= 0.0f) snprintf(text, sizeof(text), "%.1f °C", temperature);
+    if (d->telemetry.temperature.status == CPU_TELEMETRY_OK)
+        snprintf(text, sizeof(text), "%.1f °C", d->telemetry.temperature.value);
     else snprintf(text, sizeof(text), "Indisponível (sensor/driver não exposto)");
     set_value(d->temperature, text);
-    if (frequency > 0.0f) snprintf(text, sizeof(text), "%.0f MHz", frequency);
-    else snprintf(text, sizeof(text), "Indisponível");
+    if (d->telemetry.cpu_count > 0 &&
+        d->telemetry.cpus[0].frequency.status == CPU_TELEMETRY_OK)
+        snprintf(text, sizeof(text), "%.0f MHz", d->telemetry.cpus[0].frequency.value);
+    else snprintf(text, sizeof(text), "Indisponível por CPU");
     set_value(d->frequency, text);
 
     update_cores(d);
@@ -336,7 +235,15 @@ static void update_dashboard(Dashboard *d) {
     update_load(d);
     update_disk(d);
     update_network(d);
-    set_value(d->status, "Atualização a cada segundo · dados locais do kernel Linux; métricas dependem do hardware e das permissões.");
+    if (d->psi_label) {
+        if (d->telemetry.psi_cpu.metric.status == CPU_TELEMETRY_OK)
+            snprintf(text, sizeof(text), "PSI CPU avg10 %.2f%% · Memória %.2f%% · I/O %.2f%%",
+                     d->telemetry.psi_cpu.avg10, d->telemetry.psi_memory.avg10,
+                     d->telemetry.psi_io.avg10);
+        else snprintf(text, sizeof(text), "PSI indisponível no kernel");
+        set_value(d->psi_label, text);
+    }
+    set_value(d->status, "Atualização a cada segundo · snapshots locais do kernel Linux; disponibilidade depende do kernel, driver e ambiente.");
 }
 
 static gboolean refresh_dashboard(gpointer data) {
