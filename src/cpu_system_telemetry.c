@@ -317,7 +317,7 @@ static void save_context(cpu_system_context_t *ctx,const cpu_system_snapshot_t *
     if(f){char line[1024];ctx->cpu_count=0;while(fgets(line,sizeof(line),f)){unsigned int id;unsigned long long v[8]={0};char *p=line+3,*end;int j;
       if(strncmp(line,"cpu",3)||!isdigit((unsigned char)line[3]))continue;
       unsigned long parsed_id=strtoul(line+3,&end,10);if(parsed_id>UINT_MAX)continue;id=(unsigned int)parsed_id;p=end;
-      for(j=0;j<8;j++){while(*p==' '||*p=='\t')p++;errno=0;v[j]=strtoull(p,&end,10);if(errno||end==p||*p=='-'||*p=='+')break;p=end;}
+      for(j=0;j<8;j++){while(*p==' '||*p=='\t')p++;if(*p=='-'||*p=='+')break;errno=0;v[j]=strtoull(p,&end,10);if(errno||end==p||*p=='-'||*p=='+')break;p=end;}
       if(j<4||ctx->cpu_count>=CPU_TELEMETRY_MAX_CPUS)continue;
       uint64_t total=0,idle=v[3]+(j>4?v[4]:0);for(j=0;j<8;j++){if(add_u64(total,v[j],&total)!=0)break;}
       if(j<8)continue;ctx->cpus[ctx->cpu_count].id=id;ctx->cpus[ctx->cpu_count].total=total;ctx->cpus[ctx->cpu_count].idle=idle;ctx->cpu_count++;
