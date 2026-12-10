@@ -92,10 +92,21 @@ typedef struct {
 } cpu_telemetry_block_t;
 
 typedef struct {
+    double average_1m;
+    double average_5m;
+    double average_15m;
+    unsigned int runnable;
+    unsigned int total_processes;
+    uint64_t last_pid;
+    cpu_telemetry_metric_t metric;
+} cpu_telemetry_load_t;
+
+typedef struct {
     unsigned int abi_version;
     size_t struct_size;
     uint64_t timestamp_ns;
     cpu_telemetry_metric_t cpu_metric;
+    cpu_telemetry_load_t load;
     size_t cpu_count;
     cpu_telemetry_cpu_t cpus[CPU_TELEMETRY_MAX_CPUS];
     cpu_telemetry_metric_t temperature;
