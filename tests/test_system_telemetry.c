@@ -165,6 +165,13 @@ int main(void) {
     }
 
     snprintf(path,sizeof(path),"%s/stat",dir);
+    if (write_text(path,"cpu 18446744073709551615 1 0 0 0 0 0 0\ncpu0 18446744073709551615 1 0 0 0 0 0 0\n") != 0) return 1;
+    if (cpu_system_collect(&context,&options,&first) != 0 ||
+        first.cpu_metric.status != CPU_TELEMETRY_ERROR || first.cpu_count != 0) {
+        fprintf(stderr,"overflowing CPU counters were accepted\\n"); return 1;
+    }
+
+    snprintf(path,sizeof(path),"%s/stat",dir);
     {
         char oversized[1400];
         memcpy(oversized, "cpu0 ", 5);
