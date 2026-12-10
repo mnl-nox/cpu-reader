@@ -42,7 +42,7 @@ int main(void) {
     char path[512];
     cpu_system_context_t context;
     cpu_system_options_t options;
-    cpu_system_snapshot_t first, second;
+    cpu_system_snapshot_t first, second, loopback_snapshot;
     size_t i;
     int found_cpu0 = 0, found_cpu2 = 0, found_eth = 0, found_sda = 0;
     if (!mkdtemp(dir)) { perror("mkdtemp"); return 1; }
