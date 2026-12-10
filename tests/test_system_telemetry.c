@@ -103,6 +103,17 @@ int main(void) {
     for(i=0;i<second.block_count;i++) if(!strcmp(second.blocks[i].name,"sda")) { found_sda=1; if(second.blocks[i].metric.status!=CPU_TELEMETRY_OK || second.blocks[i].read_bytes!=10240 || second.blocks[i].written_bytes!=20480 || second.blocks[i].read_bytes_per_second<=0.0 || second.blocks[i].written_bytes_per_second<=0.0) return 1; }
     if(!found_cpu0||!found_cpu2||!found_eth||!found_sda) { fprintf(stderr,"sparse CPU, network or block fixture was lost\n"); return 1; }
 
+    options.include_loopback = 1;
+    if (cpu_system_collect(&context,&options,&loopback_snapshot) != 0 ||
+        loopback_snapshot.network_count != 2) {
+        fprintf(stderr,"explicit loopback inclusion failed\n"); return 1;
+    }
+    for (i=0;i<loopback_snapshot.network_count;i++) {
+        if (!strcmp(loopback_snapshot.network[i].name,"lo") &&
+            loopback_snapshot.network[i].metric.status != CPU_TELEMETRY_BASELINE) return 1;
+    }
+    options.include_loopback = 0;
+
     /* Counter regressions establish a new baseline; a hotplugged CPU is new. */
     snprintf(path,sizeof(path),"%s/stat",dir);
     if (write_text(path,"cpu 10 0 5 85 0 0 0 0\ncpu0 5 0 2 43 0 0 0 0\ncpu2 5 0 3 42 0 0 0 0\ncpu3 0 0 0 1 0 0 0 0\n") != 0) return 1;
@@ -122,6 +133,22 @@ int main(void) {
         first.block_count != 1 || first.blocks[0].metric.status != CPU_TELEMETRY_BASELINE) {
         fprintf(stderr,"network/block counter reset did not establish baseline\n"); return 1;
     }
+
+    /* Removal clears identities; reappearance must start a fresh baseline. */
+    snprintf(path,sizeof(path),"%s/netdev",dir);
+    if (write_text(path,"Inter-| Receive | Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n lo: 400 1 0 0 0 0 0 0 800 1 0 0 0 0 0 0\n") != 0) return 1;
+    snprintf(path,sizeof(path),"%s/diskstats",dir);
+    if (write_text(path,"") != 0) return 1;
+    if (cpu_system_collect(&context,&options,&second) != 0 ||
+        second.network_count != 0 || second.network_metric.status != CPU_TELEMETRY_UNAVAILABLE ||
+        second.block_count != 0 || second.block_metric.status != CPU_TELEMETRY_UNAVAILABLE) return 1;
+    snprintf(path,sizeof(path),"%s/netdev",dir);
+    if (write_text(path,"Inter-| Receive | Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n eth0: 50 1 0 0 0 0 0 0 60 1 0 0 0 0 0 0\n") != 0) return 1;
+    snprintf(path,sizeof(path),"%s/diskstats",dir);
+    if (write_text(path,"8 0 sda 3 0 3 0 3 0 3 0 0 0 0\n") != 0) return 1;
+    if (cpu_system_collect(&context,&options,&first) != 0 ||
+        first.network_count != 1 || first.network[0].metric.status != CPU_TELEMETRY_BASELINE ||
+        first.block_count != 1 || first.blocks[0].metric.status != CPU_TELEMETRY_BASELINE) return 1;
 
     /* Malformed optional PSI and incoherent memory are isolated per domain. */
     snprintf(path,sizeof(path),"%s/psi-cpu",dir);
