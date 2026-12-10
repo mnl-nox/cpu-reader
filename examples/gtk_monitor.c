@@ -118,14 +118,14 @@ static void update_load(Dashboard *d) {
 
 static void update_disk(Dashboard *d) {
     struct statvfs fs;
-    char text[256], used_text[32], total_text[32], read_text[32], write_text[32];
-    double read_rate = 0.0, write_rate = 0.0;
-    size_t i;
     if (statvfs("/", &fs) != 0 || fs.f_blocks == 0) {
         set_value(d->disk_label, "Capacidade do filesystem raiz indisponível");
         return;
     }
     {
+        char text[256], used_text[32], total_text[32], read_text[32], write_text[32];
+        double read_rate = 0.0, write_rate = 0.0;
+        size_t i;
         uint64_t total = (uint64_t)fs.f_blocks * fs.f_frsize;
         uint64_t free_bytes = (uint64_t)fs.f_bavail * fs.f_frsize;
         uint64_t used = total > free_bytes ? total - free_bytes : 0;
