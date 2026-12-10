@@ -71,7 +71,7 @@ int main(void) {
     char path[512];
     cpu_process_context_t *context;
     cpu_process_options_t options;
-    cpu_process_snapshot_t first, second, third;
+    cpu_process_snapshot_t first, second, third, fourth;
     cpu_process_error_t error;
     int index;
     pid_t own_pid = getpid();
@@ -143,6 +143,24 @@ int main(void) {
         return 1;
     }
     cpu_process_snapshot_destroy(&third);
+
+    /* A process disappearing between directory enumeration and stat read is partial, not fatal. */
+    snprintf(path, sizeof(path), "%s/101/stat", root);
+    unlink(path);
+    if (cpu_process_collect(context, &options, &fourth) != 0 ||
+        fourth.status != CPU_PROCESS_SNAPSHOT_PARTIAL ||
+        fourth.skipped_count != 1 || fourth.process_count != 1) {
+        fprintf(stderr, "disappearing process was not isolated in partial snapshot\\n");
+        return 1;
+    }
+    cpu_process_snapshot_destroy(&fourth);
+
+    options.include_threads = 1;
+    if (cpu_process_collect(context, &options, &fourth) == 0) {
+        fprintf(stderr, "reserved thread enumeration option was silently accepted\\n");
+        return 1;
+    }
+    options.include_threads = 0;
 
     /* Mutating operations reject stale identities before touching the live PID. */
     if (cpu_process_send_signal(own_pid, 0, SIGTERM, &error) == 0 ||
