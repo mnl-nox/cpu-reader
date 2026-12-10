@@ -476,7 +476,9 @@ int cpu_system_collect(cpu_system_context_t *context,const cpu_system_options_t 
     if (!context || !snapshot || context->magic != CPU_TELEMETRY_CONTEXT_MAGIC ||
         context->cpu_count > CPU_TELEMETRY_MAX_CPUS ||
         context->network_count > CPU_TELEMETRY_MAX_INTERFACES ||
-        context->block_count > CPU_TELEMETRY_MAX_BLOCK_DEVICES) return -1;\n    if (!options) { cpu_system_options_init(&defaults); options = &defaults; }\n    if (options->include_loopback != 0 && options->include_loopback != 1) return -1;
+        context->block_count > CPU_TELEMETRY_MAX_BLOCK_DEVICES) return -1;
+    if (!options) { cpu_system_options_init(&defaults); options = &defaults; }
+    if (options->include_loopback != 0 && options->include_loopback != 1) return -1;
     memset(snapshot,0,sizeof(*snapshot)); stamp=monotonic_ns();
     snapshot->abi_version=CPU_TELEMETRY_ABI_VERSION; snapshot->struct_size=sizeof(*snapshot); snapshot->timestamp_ns=stamp;
     (void)read_cpu_domain(context,snapshot,stamp);
