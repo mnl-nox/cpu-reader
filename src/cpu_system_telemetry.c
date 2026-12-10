@@ -39,7 +39,8 @@ static int parse_u64(const char *s, uint64_t *out) {
     errno = 0;
     v = strtoull(s, &end, 10);
     if (errno == ERANGE || end == s) return -1;
-    while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n') ++end;
+    while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '
+') ++end;
     if (*end) return -1;
     *out = (uint64_t)v;
     return 0;
@@ -116,7 +117,9 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
         }
         if (strncmp(line, "cpu", 3) != 0 || !isdigit((unsigned char)line[3])) continue;
         errno = 0;
-        unsigned long parsed_id = strtoul(line + 3, &end, 10);\n        if (parsed_id > UINT_MAX) { malformed = 1; continue; }\n        id = (unsigned int)parsed_id;
+        unsigned long parsed_id = strtoul(line + 3, &end, 10);
+        if (parsed_id > UINT_MAX) { malformed = 1; continue; }
+        id = (unsigned int)parsed_id;
         if (errno || end == line + 3 || (*end != ' ' && *end != '\t')) { malformed = 1; continue; }
         while (*end == ' ' || *end == '\t') ++end;
         p = end;
@@ -124,7 +127,8 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
             char *next;
             unsigned long long value;
             errno = 0;
-            if (*p == '-' || *p == '+') { malformed = 1; break; }\n            value = strtoull(p, &next, 10);
+            if (*p == '-' || *p == '+') { malformed = 1; break; }
+            value = strtoull(p, &next, 10);
             if (errno || next == p || (*next && !isspace((unsigned char)*next))) { malformed = 1; break; }
             v[n++] = (uint64_t)value;
             p = next;
