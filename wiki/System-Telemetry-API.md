@@ -66,6 +66,8 @@ The cpu_telemetry_metric_t.value member contains the value for scalar metrics. F
 - CPU_TELEMETRY_ERROR: malformed or inconsistent data.
 - CPU_TELEMETRY_PARTIAL: some records were accepted while others were invalid/over limit.
 
+The metric error_code is a cpu_telemetry_error_t category: NONE for valid/baseline data, UNAVAILABLE for absent sources/capabilities, and INVALID_DATA for parser/consistency failures or partial data. message carries a concise diagnostic; consumers should not parse its wording.
+
 An unavailable value is not zero. Check status before using a value. The API assembles a partial snapshot and returns 0 when arguments/context are valid; individual source failures are reported in their metric statuses. It returns -1 for invalid arguments.
 
 ## Ownership and concurrency
