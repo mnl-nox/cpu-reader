@@ -298,13 +298,17 @@ static void draw(void)
     getmaxyx(stdscr, h, w);
     erase();
     mvprintw(0, 0, "CPU READER PRO  |  Linux process monitor");
-    if (system_snapshot.cpu_metric.status == CPU_TELEMETRY_OK)
+    if (system_snapshot.cpu_metric.status == CPU_TELEMETRY_OK &&
+        system_snapshot.load.metric.status == CPU_TELEMETRY_OK)
         mvprintw(1, 0, "CPU: %.1f%%  Load: %.2f %.2f %.2f  Processes: %lu",
                  system_snapshot.cpu_metric.value, load1, load5, load15,
                  (unsigned long)row_count);
+    else if (system_snapshot.cpu_metric.status == CPU_TELEMETRY_OK)
+        mvprintw(1, 0, "CPU: %.1f%%  Load: unavailable  Processes: %lu",
+                 system_snapshot.cpu_metric.value, (unsigned long)row_count);
     else
-        mvprintw(1, 0, "CPU: baseline/unavailable  Load: %.2f %.2f %.2f  Processes: %lu",
-                 load1, load5, load15, (unsigned long)row_count);
+        mvprintw(1, 0, "CPU: baseline/unavailable  Load: unavailable  Processes: %lu",
+                 (unsigned long)row_count);
     mvprintw(2, 0, "Sort: %s  Filter: %s",
              sort_mode == 1 ? "MEM" : sort_mode == 2 ? "PID" : "CPU",
              filter_text[0] ? filter_text : "(none)");
