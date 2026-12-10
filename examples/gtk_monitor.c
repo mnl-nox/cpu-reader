@@ -115,7 +115,9 @@ static void update_load(Dashboard *d) {
 
 static void update_disk(Dashboard *d) {
     struct statvfs fs;
-    if (statvfs("/", &fs) != 0 || fs.f_blocks == 0 || fs.f_frsize == 0 ||\n        (uint64_t)fs.f_blocks > UINT64_MAX / (uint64_t)fs.f_frsize ||\n        (uint64_t)fs.f_bavail > UINT64_MAX / (uint64_t)fs.f_frsize) {
+    if (statvfs("/", &fs) != 0 || fs.f_blocks == 0 || fs.f_frsize == 0 ||
+        (uint64_t)fs.f_blocks > UINT64_MAX / (uint64_t)fs.f_frsize ||
+        (uint64_t)fs.f_bavail > UINT64_MAX / (uint64_t)fs.f_frsize) {
         set_value(d->disk_label, "Capacidade do filesystem raiz indisponível");
         return;
     }
