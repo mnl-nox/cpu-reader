@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: github-pages-\${{ github.ref }}
+  group: github-pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
