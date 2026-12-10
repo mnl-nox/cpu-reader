@@ -4,7 +4,9 @@
 
 Evoluir o CPU Reader de uma biblioteca de métricas de CPU para uma biblioteca C99 de observabilidade local do Linux. A biblioteca deve ser consumível sem GTK, ncurses, systemd ou serviços externos. Interfaces gráficas e monitores serão clientes da API pública.
 
-Esta roadmap descreve entregas incrementais; não declara métricas planejadas como implementadas.
+Esta roadmap descreve entregas incrementais; não declara métricas planejadas como implementadas. O item 1 da entrega final agrupa as issues #45–#50 e só será encerrado após todos os domínios e gates abaixo estarem implementados e validados.
+
+**Estado atual:** contrato técnico inicial registrado em [telemetry-api-design.md](telemetry-api-design.md). A proposta ainda precisa de revisão; nenhuma nova API pública foi exposta e nenhuma métrica do item 1 deve ser anunciada como implementada por causa desse documento.
 
 ## Princípios de engenharia
 
@@ -33,7 +35,8 @@ Issue: #45
 Definir API, estados, timestamp, unidades, ownership, thread-safety e compatibilidade antes de estabilizar símbolos públicos.
 
 Aceite:
-- [ ] API proposta documentada e revisada.
+- [x] API proposta documentada em [telemetry-api-design.md](telemetry-api-design.md).
+- [ ] Revisão do contrato e decisão arquitetural.
 - [ ] Estruturas determinísticas e sem alocações implícitas não documentadas.
 - [ ] Estados e unidades não ambíguos.
 - [ ] Política de versionamento e compatibilidade descrita.
@@ -101,6 +104,14 @@ Aceite:
 - Documentação atualizada junto com o código.
 - Sem declarar teste executado quando ele não foi executado.
 - PR permanece draft enquanto compilação e testes não tiverem evidência suficiente.
+
+## Ordem de entrega obrigatória
+
+1. Concluir iterações 0–4 e a integração transversal do item 1.
+2. Executar todos os gates de segurança, testes, sanitizers, análise estática e CI; registrar SHA, workflows e logs.
+3. Atualizar README, arquitetura, API, suporte, build, validação, changelog e site com o comportamento efetivamente entregue.
+4. Abrir PR de entrega do item 1, manter draft enquanto houver falha ou evidência incompleta, corrigir e reexecutar.
+5. Mesclar o item 1 somente com gates aprovados. Só então iniciar o item 2 (gerenciamento de processos).
 
 ## Fora do primeiro ciclo
 
