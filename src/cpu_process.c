@@ -105,7 +105,7 @@ static void sanitize_text(char *text) {
     size_t i;
     for (i = 0; text[i] != '\0'; ++i) {
         unsigned char ch = (unsigned char)text[i];
-        if (ch < 32 || ch == 127 || ch == 27) text[i] = ' ';
+        if (ch < 32 || ch == 127) text[i] = ' ';
     }
 }
 
@@ -137,7 +137,7 @@ static int parse_stat(pid_t expected_pid, const char *line,
     const char *left = strchr(line, '(');
     const char *right = strrchr(line, ')');
     char *save = NULL;
-    char *token;
+    const char *token;
     long parsed_pid;
     int field = 3;
     uint64_t utime = 0, stime = 0, rss_pages = 0;
@@ -371,7 +371,6 @@ static double update_sample(cpu_process_context_t *context,
             break;
         }
         if (sample->pid == pid) {
-            slot = index;
             if (sample->starttime == starttime &&
                 sample->seen_generation + 1 == context->generation &&
                 total_valid && context->previous_total_valid &&
@@ -516,7 +515,7 @@ int cpu_process_collect(cpu_process_context_t *context,
                         cpu_process_snapshot_t *snapshot) {
     cpu_process_options_t defaults;
     DIR *directory;
-    struct dirent *item;
+    const struct dirent *item;
     uint64_t total_ticks = 0;
     int total_valid;
     int partial = 0;
