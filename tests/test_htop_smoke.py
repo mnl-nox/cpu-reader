@@ -29,7 +29,8 @@ def main() -> int:
 
     output = bytearray()
     sent_quit = False
-    deadline = time.monotonic() + 8.0
+    last_quit = 0.0
+    deadline = time.monotonic() + 15.0
     try:
         while time.monotonic() < deadline:
             readable, _, _ = select.select([master], [], [], 0.1)
@@ -44,9 +45,11 @@ def main() -> int:
                 if len(output) > 1_000_000:
                     del output[:-100_000]
 
-            if not sent_quit and b"CPU READER PRO" in output:
+            now = time.monotonic()
+            if b"CPU READER PRO" in output and now - last_quit >= 0.5:
                 os.write(master, b"q")
                 sent_quit = True
+                last_quit = now
 
             if process.poll() is not None:
                 break
