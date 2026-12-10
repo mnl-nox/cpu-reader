@@ -109,11 +109,11 @@ static void sanitize_text(char *text) {
     }
 }
 
-static int read_stat_line(const char *root, pid_t pid, char *line,
-                          size_t line_size) {
+static int read_stat_relative(const char *root, const char *relative,
+                               char *line, size_t line_size) {
     char path[PATH_MAX];
     FILE *file;
-    if (snprintf(path, sizeof(path), "%s/%ld/stat", root, (long)pid) >=
+    if (snprintf(path, sizeof(path), "%s/%s/stat", root, relative) >=
         (int)sizeof(path)) return -1;
     file = fopen(path, "r");
     if (!file) return -1;
@@ -130,6 +130,13 @@ static int read_stat_line(const char *root, pid_t pid, char *line,
     }
     fclose(file);
     return 0;
+}
+
+static int read_stat_line(const char *root, pid_t pid, char *line,
+                          size_t line_size) {
+    char relative[32];
+    snprintf(relative, sizeof(relative), "%ld", (long)pid);
+    return read_stat_relative(root, relative, line, line_size);
 }
 
 static int parse_stat(pid_t expected_pid, const char *line,
@@ -215,11 +222,11 @@ static int parse_stat(pid_t expected_pid, const char *line,
     return 0;
 }
 
-static int read_status(const char *root, cpu_process_entry_t *entry) {
+static int read_status(const char *root, const char *relative, cpu_process_entry_t *entry) {
     char path[PATH_MAX], line[512];
     FILE *file;
     int have_uid = 0;
-    if (snprintf(path, sizeof(path), "%s/%ld/status", root, (long)entry->pid) >=
+    if (snprintf(path, sizeof(path), "%s/%s/status", root, relative) >=
         (int)sizeof(path)) return -1;
     file = fopen(path, "r");
     if (!file) return -1;
@@ -404,14 +411,16 @@ static double update_sample(cpu_process_context_t *context,
     return 0.0;
 }
 
-static int read_process(cpu_process_context_t *context, pid_t pid,
-                        cpu_process_entry_t *entry,
-                        const cpu_process_options_t *options,
-                        uint64_t total_ticks, int total_valid) {
+static int read_process_relative(cpu_process_context_t *context, pid_t pid,
+                                  pid_t tgid, const char *relative,
+                                  pid_t command_pid, cpu_process_entry_t *entry,
+                                  const cpu_process_options_t *options,
+                                  uint64_t total_ticks, int total_valid) {
     char line[4096];
     int partial = 0;
-    if (read_stat_line(context->proc_root, pid, line, sizeof(line)) != 0 ||
+    if (read_stat_relative(context->proc_root, relative, line, sizeof(line)) != 0 ||
         parse_stat(pid, line, entry) != 0) return -1;
+    entry->tgid = tgid;
 
     if (context->page_size > 0) {
         if (entry->rss_bytes > UINT64_MAX / (uint64_t)context->page_size) {
@@ -431,11 +440,11 @@ static int read_process(cpu_process_context_t *context, pid_t pid,
         entry->memory_status = CPU_PROCESS_METRIC_UNAVAILABLE;
     }
 
-    if (read_status(context->proc_root, entry) != 0) partial = 1;
+    if (read_status(context->proc_root, relative, entry) != 0) partial = 1;
     if (entry->uid != (uid_t)-1) resolve_user(entry->uid, entry->user, sizeof(entry->user));
     else snprintf(entry->user, sizeof(entry->user), "?");
 
-    if (read_command(context->proc_root, entry, options->read_command_line) != 0)
+    if (read_command(context->proc_root, command_pid, entry, options->read_command_line) != 0)
         partial = 1;
 
     entry->cpu_percent = update_sample(context, pid, entry->starttime_ticks,
@@ -527,7 +536,7 @@ int cpu_process_collect(cpu_process_context_t *context,
     if (options->max_processes == 0 ||
         options->max_processes > CPU_PROCESS_MAX_LIMIT ||
         (options->read_command_line != 0 && options->read_command_line != 1) ||
-        (options->include_threads != 0)) return -1;
+        (options->include_threads != 0 && options->include_threads != 1)) return -1;
 
     memset(snapshot, 0, sizeof(*snapshot));
     snapshot->abi_version = CPU_PROCESS_ABI_VERSION;
@@ -568,15 +577,61 @@ int cpu_process_collect(cpu_process_context_t *context,
             partial = 1;
             break;
         }
-        result = read_process(context, (pid_t)value, &entry, options,
-                              total_ticks, total_valid);
-        if (result < 0) {
-            ++snapshot->skipped_count;
-            partial = 1;
-            continue;
+        if (!options->include_threads) {
+            char relative[32];
+            snprintf(relative, sizeof(relative), "%ld", value);
+            result = read_process_relative(context, (pid_t)value, (pid_t)value,
+                                            relative, (pid_t)value, &entry,
+                                            options, total_ticks, total_valid);
+            if (result < 0) {
+                ++snapshot->skipped_count;
+                partial = 1;
+                continue;
+            }
+            if (result > 0) partial = 1;
+            snapshot->processes[snapshot->process_count++] = entry;
+        } else {
+            char task_path[PATH_MAX];
+            DIR *tasks;
+            struct dirent *task;
+            if (snprintf(task_path, sizeof(task_path), "%s/%ld/task",
+                         context->proc_root, value) >= (int)sizeof(task_path)) {
+                partial = 1;
+                continue;
+            }
+            tasks = opendir(task_path);
+            if (!tasks) {
+                ++snapshot->skipped_count;
+                partial = 1;
+                continue;
+            }
+            while ((task = readdir(tasks)) != NULL) {
+                char *task_end;
+                long tid;
+                char relative[64];
+                if (!isdigit((unsigned char)task->d_name[0])) continue;
+                errno = 0;
+                tid = strtol(task->d_name, &task_end, 10);
+                if (errno || *task_end || tid <= 0 || tid > INT_MAX) continue;
+                if (snapshot->process_count >= options->max_processes) {
+                    partial = 1;
+                    break;
+                }
+                snprintf(relative, sizeof(relative), "%ld/task/%ld", value, tid);
+                result = read_process_relative(context, (pid_t)tid, (pid_t)value,
+                                                relative, (pid_t)value, &entry,
+                                                options, total_ticks, total_valid);
+                if (result < 0) {
+                    ++snapshot->skipped_count;
+                    partial = 1;
+                    continue;
+                }
+                if (result > 0) partial = 1;
+                snapshot->processes[snapshot->process_count++] = entry;
+            }
+            closedir(tasks);
+            if (snapshot->process_count >= options->max_processes) break;
         }
-        if (result > 0) partial = 1;
-        snapshot->processes[snapshot->process_count++] = entry;
     }
     closedir(directory);
 
