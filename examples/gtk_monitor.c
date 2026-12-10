@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <math.h>
 #include <inttypes.h>
 #include <sys/statvfs.h>
 
@@ -113,6 +114,12 @@ static void update_load(Dashboard *d) {
     set_value(d->load_label, text);
 }
 
+static uint64_t rate_to_bytes(double rate) {
+    if (!isfinite(rate) || rate >= (double)UINT64_MAX) return UINT64_MAX;
+    if (rate <= 0.0) return 0;
+    return (uint64_t)rate;
+}
+
 static void update_disk(Dashboard *d) {
     struct statvfs fs;
     if (statvfs("/", &fs) != 0 || fs.f_blocks == 0 || fs.f_frsize == 0 ||
@@ -136,8 +143,8 @@ static void update_disk(Dashboard *d) {
                 write_rate += d->telemetry.blocks[i].written_bytes_per_second;
             }
         }
-        format_bytes((uint64_t)read_rate, read_text, sizeof(read_text));
-        format_bytes((uint64_t)write_rate, write_text, sizeof(write_text));
+        format_bytes(rate_to_bytes(read_rate), read_text, sizeof(read_text));
+        format_bytes(rate_to_bytes(write_rate), write_text, sizeof(write_text));
         snprintf(text, sizeof(text), "Filesystem /: %s / %s · I/O leitura/escrita: %s/s / %s/s",
                  used_text, total_text, read_text, write_text);
         set_value(d->disk_label, text);
@@ -158,8 +165,8 @@ static void update_network(Dashboard *d) {
             tx += d->telemetry.network[i].tx_bytes_per_second;
         }
     }
-    format_bytes((uint64_t)rx, rx_text, sizeof(rx_text));
-    format_bytes((uint64_t)tx, tx_text, sizeof(tx_text));
+    format_bytes(rate_to_bytes(rx), rx_text, sizeof(rx_text));
+    format_bytes(rate_to_bytes(tx), tx_text, sizeof(tx_text));
     snprintf(text, sizeof(text), "RX: %s/s · TX: %s/s · interfaces: %lu",
              rx_text, tx_text, (unsigned long)d->telemetry.network_count);
     set_value(d->network_label, text);
