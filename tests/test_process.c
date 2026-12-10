@@ -143,7 +143,8 @@ int main(void) {
     }
     if (write_stat(root, 100, "replacement", 200, 100, 99999, 5, 1, 1) != 0 ||
         write_status(root, 100, 1000, 1) != 0) return 1;
-    if (cpu_process_collect(context, &options, &third) != 0 ||\n        third.status != CPU_PROCESS_SNAPSHOT_PARTIAL) return 1;
+    if (cpu_process_collect(context, &options, &third) != 0 ||
+        third.status != CPU_PROCESS_SNAPSHOT_PARTIAL) return 1;
     index = find_process(&third, 100);
     if (index < 0 || third.processes[index].cpu_status != CPU_PROCESS_METRIC_BASELINE) {
         fprintf(stderr, "PID reuse did not reset CPU baseline\n");
