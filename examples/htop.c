@@ -33,6 +33,8 @@ typedef struct {
 static Proc rows[MAX_ROWS];
 static size_t row_count;
 static unsigned long long *previous_ticks;
+static unsigned long long *previous_starttime;
+static long online_cpus = 1;
 static unsigned long long previous_total;
 static long mem_total_kb;
 static long mem_available_kb;
@@ -114,11 +116,15 @@ static int read_process(pid_t pid, Proc *p, unsigned long long total_delta)
     p->ticks = utime + stime;
     p->starttime = start;
     p->rss_kb = rss_pages > 0 ? (long)((double)rss_pages * (double)sysconf(_SC_PAGESIZE) / 1024.0) : 0;
-    if (total_delta && (unsigned long)pid < PID_CACHE && previous_ticks[pid] &&
+    if (total_delta && (unsigned long)pid < PID_CACHE &&
+        previous_starttime[pid] == p->starttime && previous_ticks[pid] &&
         p->ticks >= previous_ticks[pid])
-        p->cpu = 100.0 * (double)(p->ticks - previous_ticks[pid]) * (double)sysconf(_SC_NPROCESSORS_ONLN) / (double)total_delta;
+        p->cpu = 100.0 * (double)(p->ticks - previous_ticks[pid]) * (double)online_cpus / (double)total_delta;
     if (mem_total_kb > 0) p->mem = 100.0 * (double)p->rss_kb / (double)mem_total_kb;
-    previous_ticks[pid] = p->ticks;
+    if ((unsigned long)pid < PID_CACHE) {
+        previous_ticks[pid] = p->ticks;
+        previous_starttime[pid] = p->starttime;
+    }
 
     snprintf(path, sizeof(path), "/proc/%ld/status", (long)pid);
     f = fopen(path, "r");
@@ -136,6 +142,13 @@ static int read_process(pid_t pid, Proc *p, unsigned long long total_delta)
     } else p->uid = (uid_t)-1;
     pw = getpwuid(p->uid);
     snprintf(p->user, sizeof(p->user), "%s", pw ? pw->pw_name : "?");
+    {
+        size_t j;
+        for (j = 0; p->user[j] != '\0'; ++j) {
+            unsigned char ch = (unsigned char)p->user[j];
+            if (ch < 32 || ch == 127) p->user[j] = '?';
+        }
+    }
 
     snprintf(path, sizeof(path), "/proc/%ld/comm", (long)pid);
     f = fopen(path, "r");
@@ -156,6 +169,13 @@ static int read_process(pid_t pid, Proc *p, unsigned long long total_delta)
                 if (p->command[j] == '\0') p->command[j] = ' ';
             while (used > 0 && p->command[used - 1] == ' ') --used;
             p->command[used] = '\0';
+        }
+    }
+    {
+        size_t j;
+        for (j = 0; p->command[j] != '\0'; ++j) {
+            unsigned char ch = (unsigned char)p->command[j];
+            if (ch < 32 || ch == 127) p->command[j] = ' ';
         }
     }
     return 0;
@@ -321,7 +341,13 @@ int main(void)
 {
     int key;
     previous_ticks = (unsigned long long *)calloc(PID_CACHE, sizeof(*previous_ticks));
-    if (!previous_ticks) { fprintf(stderr, "cpu-reader: memória insuficiente\n"); return 1; }
+    previous_starttime = (unsigned long long *)calloc(PID_CACHE, sizeof(*previous_starttime));
+    if (!previous_ticks || !previous_starttime) {
+        fprintf(stderr, "cpu-reader: memória insuficiente\n");
+        free(previous_ticks); free(previous_starttime); return 1;
+    }
+    online_cpus = sysconf(_SC_NPROCESSORS_ONLN);
+    if (online_cpus < 1) online_cpus = 1;
     initscr(); cbreak(); noecho(); keypad(stdscr, TRUE); curs_set(0);
     timeout(REFRESH_MS);
     while (1) {
@@ -338,5 +364,6 @@ int main(void)
     }
     endwin();
     free(previous_ticks);
+    free(previous_starttime);
     return 0;
 }
