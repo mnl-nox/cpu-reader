@@ -49,6 +49,7 @@ cc -std=c99 -Wall -Wextra -Wpedantic -Iinclude app.c -L. -lcpu -o app
 | cpu_metric | Aggregate CPU utilization | /proc/stat aggregate row |
 | cpus[] | Per-logical-CPU utilization and current frequency when exported | /proc/stat, per-CPU cpufreq sysfs |
 | temperature | First recognized CPU/package thermal zone or explicit test override | /sys/class/thermal |
+| load | Load average 1/5/15 min, runnable/total process counts and last PID | /proc/loadavg |
 | memory | RAM total/available/used/percent | /proc/meminfo |
 | swap | Swap total/free/used/percent | /proc/meminfo |
 | psi_cpu, psi_memory, psi_io | PSI some avg10/60/300 and total microseconds | /proc/pressure/* |
@@ -94,6 +95,7 @@ Configure before collection and before starting worker threads:
 |---|---|
 | CPU_READER_PROC_STAT_PATH | /proc/stat |
 | CPU_READER_MEMINFO_PATH | /proc/meminfo |
+| CPU_READER_LOADAVG_PATH | /proc/loadavg |
 | CPU_READER_NET_DEV_PATH | /proc/net/dev |
 | CPU_READER_DISKSTATS_PATH | /proc/diskstats |
 | CPU_READER_PSI_CPU_PATH | /proc/pressure/cpu |
