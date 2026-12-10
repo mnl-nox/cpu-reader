@@ -24,6 +24,12 @@ typedef enum {
 } cpu_telemetry_status_t;
 
 typedef enum {
+    CPU_TELEMETRY_ERROR_NONE = 0,
+    CPU_TELEMETRY_ERROR_UNAVAILABLE = 1,
+    CPU_TELEMETRY_ERROR_INVALID_DATA = 2
+} cpu_telemetry_error_t;
+
+typedef enum {
     CPU_TELEMETRY_UNIT_NONE = 0,
     CPU_TELEMETRY_UNIT_PERCENT,
     CPU_TELEMETRY_UNIT_BYTES,
