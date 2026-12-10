@@ -93,6 +93,8 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
     if (!f) {
         metric_set(&s->cpu_metric, CPU_TELEMETRY_UNAVAILABLE, CPU_TELEMETRY_UNIT_PERCENT,
                    stamp, "/proc/stat", strerror(errno));
+        ctx->cpu_count = 0;
+        ctx->aggregate_valid = 0;
         return -1;
     }
     while (fgets(line, sizeof(line), f)) {
@@ -112,7 +114,7 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
                 if (errno || qend == q || (*qend && !isspace((unsigned char)*qend))) break;
                 q = qend;
             }
-            if (j >= 4) {
+            if (j >= 8) {
                 for (j = 0; j < 8; ++j) { if (add_u64(at, av[j], &at) != 0) break; }
                 if (j == 8 && add_u64(av[3], av[4], &ai) == 0) {
                     aggregate_total = at; aggregate_idle = ai; aggregate_seen = 1;
@@ -193,6 +195,8 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
     if (count == 0) {
         metric_set(&s->cpu_metric, CPU_TELEMETRY_ERROR, CPU_TELEMETRY_UNIT_PERCENT,
                    stamp, "/proc/stat", "no valid per-CPU counters");
+        ctx->cpu_count = 0;
+        ctx->aggregate_valid = 0;
         return -1;
     }
     if (aggregate_seen && ctx->aggregate_valid &&
