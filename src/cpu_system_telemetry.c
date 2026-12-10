@@ -158,10 +158,10 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
         {
             char freq_path[256], freq_text[64];
             FILE *ff;
-            unsigned long long khz;
+            uint64_t khz;
             snprintf(freq_path, sizeof(freq_path), "/sys/devices/system/cpu/cpu%u/cpufreq/scaling_cur_freq", id);
             ff = fopen(freq_path, "r");
-            if (ff && fgets(freq_text, sizeof(freq_text), ff) && parse_u64(freq_text, (uint64_t *)&khz) == 0 && khz > 0) {
+            if (ff && fgets(freq_text, sizeof(freq_text), ff) && parse_u64(freq_text, &khz) == 0 && khz > 0) {
                 metric_set(&s->cpus[count].frequency, CPU_TELEMETRY_OK, CPU_TELEMETRY_UNIT_MHZ, stamp, freq_path, "");
                 s->cpus[count].frequency.value = (double)khz / 1000.0;
             } else {
@@ -207,6 +207,7 @@ static void read_memory_domain(cpu_system_snapshot_t *s, uint64_t stamp) {
     }
     while (fgets(line, sizeof(line), f)) {
         unsigned long long value;
+        unit[0] = '\\0';
         if (sscanf(line, "%63[^:]: %llu %15s", key, &value, unit) < 2) continue;
         if (unit[0] && strcmp(unit, "kB") != 0) continue;
         if (value > UINT64_MAX / 1024ULL) { bad=1; continue; }
