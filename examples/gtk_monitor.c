@@ -106,7 +106,7 @@ static void update_load(Dashboard *d) {
         snprintf(text, sizeof(text),
                  "1 min %.2f · 5 min %.2f · 15 min %.2f · executáveis %u/%u",
                  load->average_1m, load->average_5m, load->average_15m,
-                 load->runnable, load->total_processes);
+                 load->runnable_tasks, load->total_tasks);
     } else {
         snprintf(text, sizeof(text), "Load average indisponível");
     }
