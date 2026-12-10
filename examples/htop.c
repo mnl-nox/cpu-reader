@@ -287,7 +287,7 @@ static void format_rate(double bytes_per_second, char *out, size_t size)
 static void draw(void)
 {
     int h, w, y = 9, visible, index = 0, shown = 0;
-    double load1 = 0, load5 = 0, load15 = 0;
+    double load1 = system_snapshot.load.average_1m;\n    double load5 = system_snapshot.load.average_5m;\n    double load15 = system_snapshot.load.average_15m;
     double net_rx = 0, net_tx = 0, disk_read = 0, disk_write = 0;
     FILE *f;
     char line[256], cpu_line[1024], net_rx_text[32], net_tx_text[32];
@@ -295,12 +295,6 @@ static void draw(void)
     size_t i, used = 0;
     getmaxyx(stdscr, h, w);
     erase();
-    f = fopen("/proc/loadavg", "r");
-    if (f) {
-        if (fgets(line, sizeof(line), f))
-            (void)sscanf(line, "%lf %lf %lf", &load1, &load5, &load15);
-        fclose(f);
-    }
     mvprintw(0, 0, "CPU READER PRO  |  Linux process monitor");
     if (system_snapshot.cpu_metric.status == CPU_TELEMETRY_OK)
         mvprintw(1, 0, "CPU: %.1f%%  Load: %.2f %.2f %.2f  Processes: %lu",
