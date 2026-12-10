@@ -100,20 +100,17 @@ static void update_memory(Dashboard *d) {
 }
 
 static void update_load(Dashboard *d) {
-    FILE *f = fopen("/proc/loadavg", "r");
-    double a, b, c;
-    int running = 0, total = 0;
-    if (!f) {
-        set_value(d->load_label, "Indisponível");
-        return;
+    char text[256];
+    const cpu_telemetry_load_t *load = &d->telemetry.load;
+    if (load->metric.status == CPU_TELEMETRY_OK) {
+        snprintf(text, sizeof(text),
+                 "1 min %.2f · 5 min %.2f · 15 min %.2f · executáveis %u/%u",
+                 load->average_1m, load->average_5m, load->average_15m,
+                 load->runnable, load->total_processes);
+    } else {
+        snprintf(text, sizeof(text), "Load average indisponível");
     }
-    if (fscanf(f, "%lf %lf %lf %d/%d", &a, &b, &c, &running, &total) == 5) {
-        char text[256];
-        snprintf(text, sizeof(text), "1 min %.2f · 5 min %.2f · 15 min %.2f · executáveis %d/%d",
-                 a, b, c, running, total);
-        set_value(d->load_label, text);
-    } else set_value(d->load_label, "Indisponível");
-    fclose(f);
+    set_value(d->load_label, text);
 }
 
 static void update_disk(Dashboard *d) {
