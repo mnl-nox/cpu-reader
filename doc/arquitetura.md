@@ -128,7 +128,7 @@ A biblioteca fornece observações do sistema operacional, não atestação de h
 
 O monitor examples/htop.c é uma aplicação separada do núcleo. Ele enumera diretórios numéricos em /proc, interpreta /proc/<pid>/stat, consulta /proc/<pid>/status, /proc/<pid>/comm e /proc/<pid>/cmdline, e lê memória e carga a partir de /proc/meminfo e /proc/loadavg.
 
-O frontend mantém amostras anteriores para calcular CPU por processo. A identidade da amostra considera PID e starttime, reduzindo erros quando o kernel reutiliza um PID. Texto externo de argumentos e usuários é sanitizado antes de ser enviado ao terminal. A ação F9 solicita confirmação e envia SIGTERM sob as permissões do usuário atual.
+O frontend mantém amostras anteriores para calcular CPU por processo. A identidade da amostra considera PID e starttime, reduzindo erros quando o kernel reutiliza um PID. Um hash cache limitado mantém as amostras sem alocar vetores indexados pelo maior PID observado. Texto externo de argumentos e usuários é sanitizado antes de ser enviado ao terminal. A ação F9 solicita confirmação e envia SIGTERM sob as permissões do usuário atual.
 
 Limites conhecidos:
 - A enumeração pode perder processos que terminam durante a leitura.
