@@ -78,7 +78,7 @@ static int cpu_find_previous(const cpu_system_context_t *ctx, unsigned int id,
     return -1;
 }
 
-static int read_cpu_domain(const cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
+static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
                            uint64_t stamp) {
     FILE *f = fopen(env_path("CPU_READER_PROC_STAT_PATH", "/proc/stat"), "r");
     char line[1024];
@@ -86,6 +86,9 @@ static int read_cpu_domain(const cpu_system_context_t *ctx, cpu_system_snapshot_
     int malformed = 0;
     uint64_t aggregate_total = 0, aggregate_idle = 0;
     int aggregate_seen = 0;
+    unsigned int current_ids[CPU_TELEMETRY_MAX_CPUS];
+    uint64_t current_totals[CPU_TELEMETRY_MAX_CPUS];
+    uint64_t current_idles[CPU_TELEMETRY_MAX_CPUS];
     if (!f) {
         metric_set(&s->cpu_metric, CPU_TELEMETRY_UNAVAILABLE, CPU_TELEMETRY_UNIT_PERCENT,
                    stamp, "/proc/stat", strerror(errno));
@@ -140,6 +143,9 @@ static int read_cpu_domain(const cpu_system_context_t *ctx, cpu_system_snapshot_
         }
         if (add_u64(v[3], n > 4 ? v[4] : 0, &idle) != 0) { malformed = 1; continue; }
         if (count >= CPU_TELEMETRY_MAX_CPUS) { malformed = 1; continue; }
+        current_ids[count] = id;
+        current_totals[count] = total;
+        current_idles[count] = idle;
         snprintf(label, sizeof(label), "cpu%u", id);
         s->cpus[count].id = id;
         s->cpus[count].usage.unit = CPU_TELEMETRY_UNIT_PERCENT;
@@ -195,6 +201,20 @@ static int read_cpu_domain(const cpu_system_context_t *ctx, cpu_system_snapshot_
     } else {
         metric_set(&s->cpu_metric, CPU_TELEMETRY_BASELINE, CPU_TELEMETRY_UNIT_PERCENT, stamp,
                    "/proc/stat", "baseline aggregate sample");
+    }
+    ctx->cpu_count = count;
+    {
+        size_t k;
+        for (k = 0; k < count; ++k) {
+            ctx->cpus[k].id = current_ids[k];
+            ctx->cpus[k].total = current_totals[k];
+            ctx->cpus[k].idle = current_idles[k];
+        }
+    }
+    if (aggregate_seen) {
+        ctx->aggregate_total = aggregate_total;
+        ctx->aggregate_idle = aggregate_idle;
+        ctx->aggregate_valid = 1;
     }
     return 0;
 }
@@ -312,25 +332,26 @@ static void read_block_domain(const cpu_system_context_t *ctx,cpu_system_snapsho
     metric_set(&s->block_metric, s->block_count ? CPU_TELEMETRY_OK : CPU_TELEMETRY_UNAVAILABLE, CPU_TELEMETRY_UNIT_BYTES_PER_SECOND, stamp, "/proc/diskstats", s->block_count ? "" : "no block devices found");
 }
 
-static void save_context(cpu_system_context_t *ctx,uint64_t stamp,int include_loopback) {
-    FILE *f;
-    ctx->timestamp_ns=stamp; ctx->include_loopback=include_loopback;
-    f=fopen(env_path("CPU_READER_PROC_STAT_PATH","/proc/stat"),"r");
-    if(f){char line[1024];ctx->cpu_count=0;while(fgets(line,sizeof(line),f)){unsigned int id;unsigned long long v[8]={0};const char *p=line+3;char *end;int j;
-      if(strncmp(line,"cpu",3)||!isdigit((unsigned char)line[3]))continue;
-      unsigned long parsed_id=strtoul(line+3,&end,10);if(parsed_id>UINT_MAX)continue;id=(unsigned int)parsed_id;p=end;
-      for(j=0;j<8;j++){while(*p==' '||*p=='\t')p++;if(*p=='-'||*p=='+')break;errno=0;v[j]=strtoull(p,&end,10);if(errno||end==p)break;p=end;}
-      if(j<4||ctx->cpu_count>=CPU_TELEMETRY_MAX_CPUS)continue;
-      uint64_t total=0,idle=v[3]+(j>4?v[4]:0);for(j=0;j<8;j++){if(add_u64(total,v[j],&total)!=0)break;}
-      if(j<8)continue;ctx->cpus[ctx->cpu_count].id=id;ctx->cpus[ctx->cpu_count].total=total;ctx->cpus[ctx->cpu_count].idle=idle;ctx->cpu_count++;
-    }fclose(f);}
-    ctx->network_count=0;
-    f=fopen(env_path("CPU_READER_NET_DEV_PATH","/proc/net/dev"),"r");
-    if(f){char line[512];fgets(line,sizeof(line),f);fgets(line,sizeof(line),f);while(fgets(line,sizeof(line),f)){char *colon=strchr(line,':'),name[64];unsigned long long rx,tx,d[14];if(!colon)continue;*colon='\0';if(sscanf(line," %63s",name)!=1||(!include_loopback&&!strcmp(name,"lo")))continue;if(sscanf(colon+1," %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu",&rx,&d[0],&d[1],&d[2],&d[3],&d[4],&d[5],&d[6],&tx,&d[7],&d[8],&d[9],&d[10],&d[11],&d[12],&d[13])!=16||ctx->network_count>=CPU_TELEMETRY_MAX_INTERFACES)continue;snprintf(ctx->network[ctx->network_count].name,CPU_TELEMETRY_NAME_MAX,"%s",name);ctx->network[ctx->network_count].rx=rx;ctx->network[ctx->network_count].tx=tx;ctx->network_count++;}fclose(f);}
-    ctx->block_count=0;
-    f=fopen(env_path("CPU_READER_DISKSTATS_PATH","/proc/diskstats"),"r");
-    if(f){char line[512];while(fgets(line,sizeof(line),f)){unsigned int ma,mi;char name[64];unsigned long long r,sr,w,sw,d[8];if(sscanf(line,"%u %u %63s %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu",&ma,&mi,name,&r,&d[0],&sr,&d[1],&w,&d[2],&sw,&d[3],&d[4],&d[5],&d[6])<10||ctx->block_count>=CPU_TELEMETRY_MAX_BLOCK_DEVICES||sr>UINT64_MAX/512ULL||sw>UINT64_MAX/512ULL)continue;snprintf(ctx->blocks[ctx->block_count].name,CPU_TELEMETRY_NAME_MAX,"%s",name);ctx->blocks[ctx->block_count].read_bytes=sr*512ULL;ctx->blocks[ctx->block_count].written_bytes=sw*512ULL;ctx->block_count++;}fclose(f);}
-
+static void save_rate_context(cpu_system_context_t *ctx,
+                               const cpu_system_snapshot_t *snapshot,
+                               uint64_t stamp, int include_loopback) {
+    size_t i;
+    ctx->timestamp_ns = stamp;
+    ctx->include_loopback = include_loopback;
+    ctx->network_count = snapshot->network_count;
+    for (i = 0; i < snapshot->network_count; ++i) {
+        snprintf(ctx->network[i].name, sizeof(ctx->network[i].name), "%s",
+                 snapshot->network[i].name);
+        ctx->network[i].rx = snapshot->network[i].rx_bytes;
+        ctx->network[i].tx = snapshot->network[i].tx_bytes;
+    }
+    ctx->block_count = snapshot->block_count;
+    for (i = 0; i < snapshot->block_count; ++i) {
+        snprintf(ctx->blocks[i].name, sizeof(ctx->blocks[i].name), "%s",
+                 snapshot->blocks[i].name);
+        ctx->blocks[i].read_bytes = snapshot->blocks[i].read_bytes;
+        ctx->blocks[i].written_bytes = snapshot->blocks[i].written_bytes;
+    }
 }
 
 int cpu_system_collect(cpu_system_context_t *context,const cpu_system_options_t *options,cpu_system_snapshot_t *snapshot) {
@@ -388,25 +409,6 @@ int cpu_system_collect(cpu_system_context_t *context,const cpu_system_options_t 
     read_psi_file(env_path("CPU_READER_PSI_IO_PATH","/proc/pressure/io"),&snapshot->psi_io,stamp);
     read_network_domain(context,options,snapshot,stamp);
     read_block_domain(context,snapshot,stamp);
-    save_context(context,stamp,options->include_loopback);
-    {
-        FILE *af = fopen(env_path("CPU_READER_PROC_STAT_PATH", "/proc/stat"), "r");
-        if (af) {
-            char al[1024];
-            if (fgets(al, sizeof(al), af) && strncmp(al, "cpu ", 4) == 0) {
-                char *q = al + 4, *qe;
-                uint64_t v[8] = {0}, total = 0, idle = 0;
-                int j;
-                for (j = 0; j < 8; ++j) { while (*q == ' ' || *q == '\t') ++q; errno=0; v[j]=strtoull(q,&qe,10); if(errno||qe==q)break; q=qe; }
-                if (j == 8) {
-                    for (j=0;j<8;j++) if(add_u64(total,v[j],&total)!=0)break;
-                    if(j==8 && add_u64(v[3],v[4],&idle)==0) {
-                        context->aggregate_total=total; context->aggregate_idle=idle; context->aggregate_valid=1;
-                    }
-                }
-            }
-            fclose(af);
-        }
-    }
+    save_rate_context(context,snapshot,stamp,options->include_loopback);
     return 0;
 }
