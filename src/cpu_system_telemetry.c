@@ -101,7 +101,7 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
             uint64_t av[8] = {0}, at = 0, ai = 0;
             int j;
             for (j = 0; j < 8; ++j) {
-                while (*q == ' ' || *q == '\\t') ++q;
+                while (*q == ' ' || *q == '\t') ++q;
                 errno = 0; av[j] = strtoull(q, &qend, 10);
                 if (errno || qend == q) break;
                 q = qend;
@@ -391,7 +391,7 @@ int cpu_system_collect(cpu_system_context_t *context,const cpu_system_options_t 
                 char *q = al + 4, *qe;
                 uint64_t v[8] = {0}, total = 0, idle = 0;
                 int j;
-                for (j = 0; j < 8; ++j) { while (*q == ' ' || *q == '\\t') ++q; errno=0; v[j]=strtoull(q,&qe,10); if(errno||qe==q)break; q=qe; }
+                for (j = 0; j < 8; ++j) { while (*q == ' ' || *q == '\t') ++q; errno=0; v[j]=strtoull(q,&qe,10); if(errno||qe==q)break; q=qe; }
                 if (j == 8) {
                     for (j=0;j<8;j++) if(add_u64(total,v[j],&total)!=0)break;
                     if(j==8 && add_u64(v[3],v[4],&idle)==0) {
