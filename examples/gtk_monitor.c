@@ -193,10 +193,41 @@ static void update_cores(Dashboard *d) {
     }
 }
 
+static void sync_core_rows(Dashboard *d) {
+    int count = (int)d->telemetry.cpu_count;
+    int i;
+    GtkWidget *child, *next;
+    if (count > MAX_CPUS) count = MAX_CPUS;
+    if (count == d->core_count) return;
+    child = gtk_widget_get_first_child(d->cores_grid);
+    while (child) {
+        next = gtk_widget_get_next_sibling(child);
+        gtk_grid_remove(GTK_GRID(d->cores_grid), child);
+        child = next;
+    }
+    d->core_count = count;
+    for (i = 0; i < d->core_count; ++i) {
+        GtkWidget *label = gtk_label_new("Aguardando amostra");
+        GtkWidget *bar = gtk_progress_bar_new();
+        gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
+        gtk_widget_set_hexpand(bar, TRUE);
+        gtk_progress_bar_set_show_text(GTK_PROGRESS_BAR(bar), TRUE);
+        d->cores[i].label = label;
+        d->cores[i].bar = bar;
+        gtk_grid_attach(GTK_GRID(d->cores_grid), label, 0, i, 1, 1);
+        gtk_grid_attach(GTK_GRID(d->cores_grid), bar, 1, i, 1, 1);
+    }
+    if (d->core_count == 0)
+        gtk_grid_attach(GTK_GRID(d->cores_grid),
+                        gtk_label_new("Núcleos indisponíveis em /proc/stat"),
+                        0, 0, 2, 1);
+}
+
 static void update_dashboard(Dashboard *d) {
     cpu_info_t *info;
     char text[320];
     (void)cpu_system_collect(&d->telemetry_context, &d->telemetry_options, &d->telemetry);
+    sync_core_rows(d);
     info = cpu_get_info();
     if (info) {
         set_value(d->model, info->model[0] ? info->model : "Modelo indisponível");
@@ -368,22 +399,8 @@ static void on_activate(GtkApplication *app, gpointer data) {
     gtk_grid_attach(GTK_GRID(grid), card("SISTEMA", system_box), 0, 5, 2, 1);
 
     (void)cpu_system_collect(&d->telemetry_context, &d->telemetry_options, &d->telemetry);
-    d->core_count = (int)d->telemetry.cpu_count;
-    if (d->core_count > MAX_CPUS) d->core_count = MAX_CPUS;
-    for (i = 0; i < d->core_count; i++) {
-        GtkWidget *label = gtk_label_new("Aguardando amostra");
-        GtkWidget *bar = gtk_progress_bar_new();
-        gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
-        gtk_widget_set_hexpand(bar, TRUE);
-        gtk_progress_bar_set_show_text(GTK_PROGRESS_BAR(bar), TRUE);
-        d->cores[i].label = label;
-        d->cores[i].bar = bar;
-        gtk_grid_attach(GTK_GRID(d->cores_grid), label, 0, i, 1, 1);
-        gtk_grid_attach(GTK_GRID(d->cores_grid), bar, 1, i, 1, 1);
-    }
-    if (d->core_count == 0) {
-        gtk_grid_attach(GTK_GRID(d->cores_grid), gtk_label_new("Núcleos indisponíveis em /proc/stat"), 0, 0, 2, 1);
-    }
+    d->core_count = -1;
+    sync_core_rows(d);
 
     GtkWidget *separator = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
     gtk_box_append(GTK_BOX(root), separator);
