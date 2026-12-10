@@ -55,6 +55,7 @@ $(DEB_PACKAGE): $(GTK_APP) libcpu.a include/cpu.h include/cpu_diagnostics.h incl
 	install -Dm644 libcpu.a $(DEB_ROOT)/usr/lib/$(shell dpkg-architecture -qDEB_HOST_MULTIARCH)/libcpu.a
 	install -Dm644 include/cpu.h $(DEB_ROOT)/usr/include/cpu-reader/cpu.h
 	install -Dm644 include/cpu_diagnostics.h $(DEB_ROOT)/usr/include/cpu-reader/cpu_diagnostics.h
+	install -Dm644 include/cpu_system_telemetry.h $(DEB_ROOT)/usr/include/cpu-reader/cpu_system_telemetry.h
 	install -Dm644 packaging/cpu-reader.pc.in $(DEB_ROOT)/usr/lib/$(shell dpkg-architecture -qDEB_HOST_MULTIARCH)/pkgconfig/cpu-reader.pc.in
 	sed -e 's|@VERSION@|$(PACKAGE_VERSION)|g' -e 's|@MULTIARCH@|$(shell dpkg-architecture -qDEB_HOST_MULTIARCH)|g' $(DEB_ROOT)/usr/lib/$(shell dpkg-architecture -qDEB_HOST_MULTIARCH)/pkgconfig/cpu-reader.pc.in > $(DEB_ROOT)/usr/lib/$(shell dpkg-architecture -qDEB_HOST_MULTIARCH)/pkgconfig/cpu-reader.pc
 	rm $(DEB_ROOT)/usr/lib/$(shell dpkg-architecture -qDEB_HOST_MULTIARCH)/pkgconfig/cpu-reader.pc.in
@@ -91,9 +92,13 @@ test: build/test_cpu build/test_platform build/test_diagnostics build/test_concu
 	./build/test_platform
 	./build/test_diagnostics
 	./build/test_concurrency
+	./build/test_system_telemetry
 
 test-diagnostics: build/test_diagnostics
 	./build/test_diagnostics
+
+test-system-telemetry: build/test_system_telemetry
+	./build/test_system_telemetry
 
 test-portable:
 	$(MAKE) clean
