@@ -91,6 +91,10 @@ int main(void) {
     snprintf(path,sizeof(path),"%s/diskstats",dir);
     if (write_text(path,"8 0 sda 2 0 20 0 4 0 40 0 0 0 0\n") != 0) return 1;
     if (cpu_system_collect(&context,&options,&second) != 0) return 1;
+    if (second.cpu_metric.status != CPU_TELEMETRY_OK ||
+        second.cpu_metric.value < 69.9 || second.cpu_metric.value > 70.1) {
+        fprintf(stderr, "aggregate CPU delta invalid\\n"); return 1;
+    }
     for (i=0;i<second.cpu_count;i++) {
         if(second.cpus[i].id==0) { found_cpu0=1; if(second.cpus[i].usage.status!=CPU_TELEMETRY_OK || second.cpus[i].usage.value<69.9 || second.cpus[i].usage.value>70.1) return 1; }
         if(second.cpus[i].id==2) found_cpu2=1;
