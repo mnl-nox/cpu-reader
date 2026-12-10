@@ -488,7 +488,8 @@ Criar/expandir `doc/design.md` com seções: Visão, Componentes, Padrões, Trad
 | ADR-0011 | RNFs Formalizados | PROPOSTO | 2026-09-04 | MÉDIA |
 | ADR-0012 | RFs Consolidadas | PROPOSTO | 2026-09-04 | MÉDIA |
 | ADR-0013 | Design Estruturado | PROPOSTO | 2026-09-04 | BAIXA |
-| ADR-0014 | Separação de módulos | ACEITO | 2026-10-08 | MÉDIA |\n| ADR-0016 | API versionada de telemetria avançada | ACEITO | 2026-12-10 | ALTA |
+| ADR-0014 | Separação de módulos | ACEITO | 2026-10-08 | MÉDIA |
+| ADR-0016 | API versionada de telemetria avançada | ACEITO | 2026-12-10 | ALTA |
 | ADR-0015 | Revisão final da API de erros explícitos | PROPOSTO | 2026-10-08 | MÉDIA |
 
 ---
