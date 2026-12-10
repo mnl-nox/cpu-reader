@@ -132,12 +132,13 @@ static double update_process_sample(pid_t pid, unsigned long long starttime,
 
 static int read_process(pid_t pid, Proc *p, unsigned long long total_ticks)
 {
-    char path[64], line[4096], *right, *save = NULL, *tok;
+    char path[64], line[4096], *right, *save = NULL;
+    const char *tok;
     FILE *f;
     unsigned long long utime = 0, stime = 0, start = 0;
     long rss_pages = 0;
     int field = 3;
-    struct passwd *pw;
+    const struct passwd *pw;
 
     snprintf(path, sizeof(path), "/proc/%ld/stat", (long)pid);
     f = fopen(path, "r");
@@ -236,7 +237,7 @@ static int cmp_proc(const void *a, const void *b)
 static void collect(void)
 {
     DIR *dir = opendir("/proc");
-    struct dirent *entry;
+    const struct dirent *entry;
     unsigned long long total = 0;
     int total_valid = read_cpu_total(&total) == 0;
     size_t n = 0;
@@ -359,7 +360,8 @@ static void terminate_selected(void)
     FILE *f;
     unsigned long long start = 0;
     int field = 3, ch;
-    char *save = NULL, *tok;
+    char *save = NULL;
+    const char *tok;
     if (!p) return;
     echo(); curs_set(1);
     mvprintw(LINES - 1, 0, "Send SIGTERM to PID %ld? [y/N] ", (long)p->pid);
@@ -388,12 +390,12 @@ static void terminate_selected(void)
 
 int main(void)
 {
-    int key;
     online_cpus = sysconf(_SC_NPROCESSORS_ONLN);
     if (online_cpus < 1) online_cpus = 1;
     initscr(); cbreak(); noecho(); keypad(stdscr, TRUE); curs_set(0);
     timeout(REFRESH_MS);
     while (1) {
+        int key;
         collect();
         if (selected >= (int)row_count) selected = row_count ? (int)row_count - 1 : 0;
         draw();
