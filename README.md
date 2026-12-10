@@ -39,7 +39,7 @@ The core library does not depend on ncurses or GTK4.
 - Aggregate CPU utilization derived from successive /proc/stat samples.
 - Optional temperature and current-frequency observations, depending on kernel interfaces and drivers.
 - Diagnostic reports with explicit per-metric status, error information and source metadata where available.
-- Experimental system telemetry API for per-logical-CPU usage, CPU/package temperature, per-CPU frequency when exposed, RAM/swap, PSI, per-interface network counters/rates and per-block-device I/O counters/rates. The API is in active validation and has fixed bounded snapshot arrays.
+- Experimental system telemetry API for per-logical-CPU usage, CPU/package temperature, per-CPU frequency when exposed, RAM/swap, PSI, load average/runnable task counts, per-interface network counters/rates and per-block-device I/O counters/rates. The API is in active validation and has fixed bounded snapshot arrays.
 - Independent sampling contexts and documented ownership/concurrency contracts.
 - Functional, platform and concurrency tests, sanitizer/hardening targets and Debian packaging.
 
