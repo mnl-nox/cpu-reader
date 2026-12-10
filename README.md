@@ -45,7 +45,7 @@ The core library does not depend on ncurses or GTK4.
 
 ### Experimental process monitor
 
-The examples/htop.c frontend uses the public system telemetry API for per-logical-CPU usage, RAM/swap, CPU temperature, PSI, network rates and block I/O, while reading /proc directly for the process inventory. It provides PID, PPID, user, state, CPU%, memory%, RSS and command line, with filtering, sorting and confirmed SIGTERM.
+The examples/htop.c frontend uses the public system telemetry and process APIs. It provides PID, PPID, user, state, CPU%, memory%, RSS/VSZ, nice and thread count, with filtering, sorting and identity-checked SIGTERM. The process API is beta; process tree, individual thread view, configurable columns and advanced signal/nice/affinity controls are still being implemented.
 
 This frontend is **not yet backed by a public process-telemetry API** and is not full feature parity with htop. Process tree, thread view, configurable columns and a public process-telemetry API remain planned work. See the [engineering comparison](doc/engineering-reference.md).
 
