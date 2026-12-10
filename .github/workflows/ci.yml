@@ -120,7 +120,15 @@ jobs:
           cpu-reader --version
           cpu-reader --help
           pkg-config --modversion cpu-reader
-          printf '#include <stdio.h>\\n#include "cpu_diagnostics.h"\\nint main(void) { cpu_diagnostic_report_t r; cpu_error_info_t e; return cpu_get_diagnostic_report(&r, &e); }\\n' > /tmp/cpu-reader-consumer.c
+          cat > /tmp/cpu-reader-consumer.c <<'EOF'
+          #include <stdio.h>
+          #include "cpu_diagnostics.h"
+          int main(void) {
+              cpu_diagnostic_report_t report;
+              cpu_error_info_t error;
+              return cpu_get_diagnostic_report(&report, &error);
+          }
+          EOF
           cc $(pkg-config --cflags cpu-reader) /tmp/cpu-reader-consumer.c $(pkg-config --libs cpu-reader) -o /tmp/cpu-reader-consumer
           /tmp/cpu-reader-consumer
           sh tests/test_gtk_ui.sh cpu-reader
