@@ -46,9 +46,6 @@ static ProcSample sample_cache[SAMPLE_CACHE_SIZE];
 static size_t sample_cursor;
 static long online_cpus = 1;
 static unsigned long long mem_total_kb;
-static unsigned long long mem_available_kb;
-static unsigned long long swap_total_kb;
-static unsigned long long swap_free_kb;
 static int sort_mode;
 static int selected;
 static int first_row;
@@ -79,18 +76,10 @@ static int read_cpu_total(unsigned long long *out)
 static void read_memory(void)
 {
     if (system_snapshot.memory.metric.status == CPU_TELEMETRY_OK ||
-        system_snapshot.memory.metric.status == CPU_TELEMETRY_PARTIAL) {
-        mem_total_kb = (unsigned long long)(system_snapshot.memory.total_bytes / 1024ULL);
-        mem_available_kb = (unsigned long long)(system_snapshot.memory.available_bytes / 1024ULL);
-    } else {
-        mem_total_kb = mem_available_kb = 0;
-    }
-    if (system_snapshot.swap.metric.status == CPU_TELEMETRY_OK) {
-        swap_total_kb = (unsigned long long)(system_snapshot.swap.total_bytes / 1024ULL);
-        swap_free_kb = (unsigned long long)(system_snapshot.swap.free_bytes / 1024ULL);
-    } else {
-        swap_total_kb = swap_free_kb = 0;
-    }
+        system_snapshot.memory.metric.status == CPU_TELEMETRY_PARTIAL)
+        mem_total_kb = system_snapshot.memory.total_bytes / 1024ULL;
+    else
+        mem_total_kb = 0;
 }
 
 static double update_process_sample(pid_t pid, unsigned long long starttime,
