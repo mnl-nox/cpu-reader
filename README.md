@@ -161,6 +161,7 @@ The library distinguishes valid values, baseline, unavailable metrics and errors
 - [Architecture and contracts](doc/arquitetura.md)
 - [Open Source engineering comparison](doc/engineering-reference.md)
 - [System telemetry roadmap](doc/system-telemetry-roadmap.md)
+- [System telemetry API design](doc/telemetry-api-design.md) (proposal; not yet implemented)
 - [Functional requirements](doc/requerimentos.md)
 - [Non-functional requirements](doc/requisitos-nao-funcionais.md)
 - [Architecture decision records](doc/architecture-decision-records.md)
