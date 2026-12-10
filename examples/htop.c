@@ -335,7 +335,6 @@ static void draw(void)
         size_t k;
         if (system_snapshot.cpus[i].usage.status == CPU_TELEMETRY_OK) {
             int fill = (int)(system_snapshot.cpus[i].usage.value / 10.0);
-            fill = (int)(system_snapshot.cpus[i].usage.value / 10.0);
             if (fill < 0) fill = 0;
             if (fill > 10) fill = 10;
             for (k = 0; k < 10; ++k) bar[k] = k < (size_t)fill ? '=' : '.';
