@@ -291,8 +291,7 @@ static void draw(void)
     double load5 = system_snapshot.load.average_5m;
     double load15 = system_snapshot.load.average_15m;
     double net_rx = 0, net_tx = 0, disk_read = 0, disk_write = 0;
-    FILE *f;
-    char line[256], cpu_line[1024], net_rx_text[32], net_tx_text[32];
+    char cpu_line[1024], net_rx_text[32], net_tx_text[32];
     char disk_read_text[32], disk_write_text[32];
     size_t i, used = 0;
     getmaxyx(stdscr, h, w);
