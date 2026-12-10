@@ -1,11 +1,7 @@
 name: Create version tag
 
 on:
-  workflow_run:
-    workflows:
-      - Continuous integration
-      - Linux distribution audit
-    types: [completed]
+  push:
     branches: [main]
 
 permissions:
@@ -13,197 +9,92 @@ permissions:
   contents: read
 
 concurrency:
-  group: version-tag-${{ github.event.workflow_run.head_sha }}
+  group: version-tag-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
   tag-version:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       actions: read
       contents: write
     steps:
-      - name: Check out the exact validated commit
+      - name: Check out the exact pushed commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
-      - name: Verify required workflows for this commit
+      - name: Wait for required validation workflows
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET_SHA: ${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
-          runs="$(gh run list --commit "$TARGET_SHA" --json name,status,conclusion --limit 100)"
-          for workflow in "Continuous integration" "Linux distribution audit"; do
-            if ! jq -e --arg name "$workflow" \
-              '[.[] | select(.name == $name and .status == "completed" and .conclusion == "success")] | length > 0' \
-              <<< "$runs" >/dev/null; then
-              echo "$workflow has not passed for $TARGET_SHA; skipping tag creation."
-              exit 0
+          validated=false
+          for attempt in $(seq 1 40); do
+            runs="$(gh run list --commit "$TARGET_SHA" --json name,status,conclusion --limit 100)"
+            pending=false
+            failed=false
+            for workflow in "Continuous integration" "Linux distribution audit"; do
+              state="$(jq -r --arg name "$workflow" \
+                '[.[] | select(.name == $name)] | if length == 0 then "missing" else (sort_by(.createdAt) | last | (.status + ":" + (.conclusion // ""))) end' \
+                <<< "$runs")"
+              case "$state" in
+                completed:success) ;;
+                completed:*)
+                  echo "$workflow failed for $TARGET_SHA: $state"
+                  failed=true
+                  ;;
+                *)
+                  echo "Waiting for $workflow: $state"
+                  pending=true
+                  ;;
+              esac
+            done
+            if [ "$failed" = true ]; then
+              exit 1
             fi
+            if [ "$pending" = false ]; then
+              validated=true
+              break
+            fi
+            sleep 15
           done
-      - name: Create semantic version tag
+          if [ "$validated" != true ]; then
+            echo "Required validation did not finish successfully for $TARGET_SHA."
+            exit 1
+          fi
+      - name: Create semantic version tag for conventional commit
         env:
-          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET_SHA: ${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
 
-          if git tag --points-at "$TARGET_SHA" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+
-            echo "A version tag already points at $TARGET_SHA."
-            exit 0
-          fi
-
-          latest_tag="$(git tag --list | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+
-          if [ -n "$latest_tag" ]; then
-            commit_range="$latest_tag..$TARGET_SHA"
-          else
-            commit_range="$TARGET_SHA"
-          fi
-
-          subjects="$(git log --format=%s "$commit_range")"
-          if printf '%s\n' "$subjects" | grep -Eiq '^[[:space:]]*feat([(:[:space:]-]|$)'; then
+          subject="$(git log -1 --format=%s "$TARGET_SHA")"
+          if printf '%s\n' "$subject" | grep -Eiq '^[[:space:]]*feat([(:[:space:]-]|$)'; then
             bump="minor"
-          elif printf '%s\n' "$subjects" | grep -Eiq '^[[:space:]]*(refactor|fix|bugfix)([(:[:space:]-]|$)'; then
+          elif printf '%s\n' "$subject" | grep -Eiq '^[[:space:]]*(refactor|fix|bugfix)([(:[:space:]-]|$)'; then
             bump="patch"
           else
-            echo "No versionable commit found."
+            echo "Commit subject is not versionable: $subject"
             exit 0
           fi
 
+          if git tag --points-at "$TARGET_SHA" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "A stable version tag already points at $TARGET_SHA."
+            exit 0
+          fi
+
+          latest_tag="$(git tag --list | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)"
           if [ -n "$latest_tag" ]; then
             version="$(printf '%s' "$latest_tag" | sed 's/^v//')"
           else
             version="0.0.0"
           fi
-          IFS='.' read -r major minor patch <<< "$version"
-          case "$bump" in
-            minor)
-              minor=$((minor + 1))
-              patch=0
-              ;;
-            patch)
-              patch=$((patch + 1))
-              ;;
-          esac
 
-          printf -v new_tag 'v%d.%d.%d' "$major" "$minor" "$patch"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$new_tag" -m "Release $new_tag" "$TARGET_SHA"
-          git push origin "$new_tag"
-; then
-            echo "A version tag already points at $TARGET_SHA."
-            exit 0
-          fi
-
-          latest_tag="$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1)"
-          if [ -n "$latest_tag" ]; then
-            commit_range="$latest_tag..$TARGET_SHA"
-          else
-            commit_range="$TARGET_SHA"
-          fi
-
-          subjects="$(git log --format=%s "$commit_range")"
-          if printf '%s\n' "$subjects" | grep -Eiq '^[[:space:]]*feat([(:[:space:]-]|$)'; then
-            bump="minor"
-          elif printf '%s\n' "$subjects" | grep -Eiq '^[[:space:]]*(refactor|fix|bugfix)([(:[:space:]-]|$)'; then
-            bump="patch"
-          else
-            echo "No versionable commit found."
-            exit 0
-          fi
-
-          if [ -n "$latest_tag" ]; then
-            version="$(printf '%s' "$latest_tag" | sed 's/^v//')"
-          else
-            version="0.0.0"
-          fi
-          IFS='.' read -r major minor patch <<< "$version"
-          case "$bump" in
-            minor)
-              minor=$((minor + 1))
-              patch=0
-              ;;
-            patch)
-              patch=$((patch + 1))
-              ;;
-          esac
-
-          printf -v new_tag 'v%d.%d.%d' "$major" "$minor" "$patch"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$new_tag" -m "Release $new_tag" "$TARGET_SHA"
-          git push origin "$new_tag"
- | sort -V | tail -n 1 || true)"
-          if [ -n "$latest_tag" ]; then
-            commit_range="$latest_tag..$TARGET_SHA"
-          else
-            commit_range="$TARGET_SHA"
-          fi
-
-          subjects="$(git log --format=%s "$commit_range")"
-          if printf '%s\n' "$subjects" | grep -Eiq '^[[:space:]]*feat([(:[:space:]-]|$)'; then
-            bump="minor"
-          elif printf '%s\n' "$subjects" | grep -Eiq '^[[:space:]]*(refactor|fix|bugfix)([(:[:space:]-]|$)'; then
-            bump="patch"
-          else
-            echo "No versionable commit found."
-            exit 0
-          fi
-
-          if [ -n "$latest_tag" ]; then
-            version="$(printf '%s' "$latest_tag" | sed 's/^v//')"
-          else
-            version="0.0.0"
-          fi
-          IFS='.' read -r major minor patch <<< "$version"
-          case "$bump" in
-            minor)
-              minor=$((minor + 1))
-              patch=0
-              ;;
-            patch)
-              patch=$((patch + 1))
-              ;;
-          esac
-
-          printf -v new_tag 'v%d.%d.%d' "$major" "$minor" "$patch"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$new_tag" -m "Release $new_tag" "$TARGET_SHA"
-          git push origin "$new_tag"
-; then
-            echo "A version tag already points at $TARGET_SHA."
-            exit 0
-          fi
-
-          latest_tag="$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1)"
-          if [ -n "$latest_tag" ]; then
-            commit_range="$latest_tag..$TARGET_SHA"
-          else
-            commit_range="$TARGET_SHA"
-          fi
-
-          subjects="$(git log --format=%s "$commit_range")"
-          if printf '%s\n' "$subjects" | grep -Eiq '^[[:space:]]*feat([(:[:space:]-]|$)'; then
-            bump="minor"
-          elif printf '%s\n' "$subjects" | grep -Eiq '^[[:space:]]*(refactor|fix|bugfix)([(:[:space:]-]|$)'; then
-            bump="patch"
-          else
-            echo "No versionable commit found."
-            exit 0
-          fi
-
-          if [ -n "$latest_tag" ]; then
-            version="$(printf '%s' "$latest_tag" | sed 's/^v//')"
-          else
-            version="0.0.0"
-          fi
           IFS='.' read -r major minor patch <<< "$version"
           case "$bump" in
             minor)
