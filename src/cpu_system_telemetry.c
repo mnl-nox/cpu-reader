@@ -54,6 +54,7 @@ static int add_u64(uint64_t a, uint64_t b, uint64_t *out) {
 int cpu_system_context_init(cpu_system_context_t *context) {
     if (!context) return -1;
     memset(context, 0, sizeof(*context));
+    context->magic = CPU_TELEMETRY_CONTEXT_MAGIC;
     return 0;
 }
 
@@ -439,8 +440,7 @@ static void save_rate_context(cpu_system_context_t *ctx,
 int cpu_system_collect(cpu_system_context_t *context,const cpu_system_options_t *options,cpu_system_snapshot_t *snapshot) {
     cpu_system_options_t defaults;
     uint64_t stamp;
-    if(!context||!snapshot)return -1;
-    if(!options){cpu_system_options_init(&defaults);options=&defaults;}
+    if (!context || !snapshot || context->magic != CPU_TELEMETRY_CONTEXT_MAGIC ||\n        context->cpu_count > CPU_TELEMETRY_MAX_CPUS ||\n        context->network_count > CPU_TELEMETRY_MAX_INTERFACES ||\n        context->block_count > CPU_TELEMETRY_MAX_BLOCK_DEVICES) return -1;\n    if (!options) { cpu_system_options_init(&defaults); options = &defaults; }\n    if (options->include_loopback != 0 && options->include_loopback != 1) return -1;
     memset(snapshot,0,sizeof(*snapshot)); stamp=monotonic_ns();
     snapshot->abi_version=CPU_TELEMETRY_ABI_VERSION; snapshot->struct_size=sizeof(*snapshot); snapshot->timestamp_ns=stamp;
     (void)read_cpu_domain(context,snapshot,stamp);
