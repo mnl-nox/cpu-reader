@@ -261,6 +261,7 @@ static int read_command(const char *root, cpu_process_entry_t *entry,
     char path[PATH_MAX];
     FILE *file;
     size_t used = 0, i;
+    int truncated = 0;
     if (!read_command_line) {
         snprintf(entry->command, sizeof(entry->command), "%s", entry->name);
         return 0;
@@ -273,6 +274,7 @@ static int read_command(const char *root, cpu_process_entry_t *entry,
         return -1;
     }
     used = fread(entry->command, 1, sizeof(entry->command) - 1, file);
+    truncated = fgetc(file) != EOF;
     fclose(file);
     if (used == 0) {
         snprintf(entry->command, sizeof(entry->command), "%s", entry->name);
@@ -284,7 +286,7 @@ static int read_command(const char *root, cpu_process_entry_t *entry,
     while (used > 0 && entry->command[used - 1] == ' ') --used;
     entry->command[used] = '\0';
     sanitize_text(entry->command);
-    return 0;
+    return truncated ? -1 : 0;
 }
 
 static int read_total_ticks(const char *root, uint64_t *total) {
