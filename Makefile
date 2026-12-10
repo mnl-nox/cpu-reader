@@ -83,9 +83,9 @@ $(MONITOR): examples/monitor.c $(LIBRARY)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $< -L. -lcpu -lncurses $(LDFLAGS)
 
-$(HTOP_MONITOR): examples/htop.c
+$(HTOP_MONITOR): examples/htop.c $(LIBRARY) include/cpu_system_telemetry.h
 	@mkdir -p build
-	$(CC) $(CFLAGS) -D_DEFAULT_SOURCE -o $@ $< -lncurses $(LDFLAGS)
+	$(CC) $(CFLAGS) -D_DEFAULT_SOURCE -o $@ $< -L. -lcpu -lncurses $(LDFLAGS)
 
 test: build/test_cpu build/test_platform build/test_diagnostics build/test_concurrency build/test_system_telemetry
 	./build/test_cpu
