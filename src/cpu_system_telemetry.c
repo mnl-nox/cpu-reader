@@ -262,35 +262,59 @@ static void read_memory_domain(cpu_system_snapshot_t *s, uint64_t stamp) {
     } else metric_set(&s->swap.metric, CPU_TELEMETRY_UNAVAILABLE, CPU_TELEMETRY_UNIT_BYTES, stamp, "/proc/meminfo", "swap fields unavailable or inconsistent");
 }
 
+static int parse_nonnegative_double(const char *text, double *value) {
+    char *end;
+    double parsed;
+    if (!text || !value || *text == '-') return -1;
+    errno = 0;
+    parsed = strtod(text, &end);
+    if (errno == ERANGE || end == text || *end != '\0' ||
+        !isfinite(parsed) || parsed < 0.0) return -1;
+    *value = parsed;
+    return 0;
+}
+
 static void read_load_domain(cpu_system_snapshot_t *s, uint64_t stamp) {
     const char *path = env_path("CPU_READER_LOADAVG_PATH", "/proc/loadavg");
     FILE *f = fopen(path, "r");
-    char line[256];
-    unsigned int runnable = 0, total = 0;
-    unsigned long long last_pid = 0;
-    double a = 0.0, b = 0.0, d = 0.0;
+    char line[256], a_text[32], b_text[32], c_text[32], task_text[48], pid_text[32];
+    char *slash;
+    uint64_t runnable, total, last_pid;
     if (!f) {
         metric_set(&s->load.metric, CPU_TELEMETRY_UNAVAILABLE,
                    CPU_TELEMETRY_UNIT_NONE, stamp, path, strerror(errno));
         return;
     }
     if (!fgets(line, sizeof(line), f) ||
-        sscanf(line, "%lf %lf %lf %u/%u %llu",
-               &a, &b, &d, &runnable, &total, &last_pid) != 6 ||
-        !isfinite(a) || !isfinite(b) || !isfinite(d) ||
-        a < 0.0 || b < 0.0 || d < 0.0 || runnable > total) {
+        sscanf(line, "%31s %31s %31s %47s %31s",
+               a_text, b_text, c_text, task_text, pid_text) != 5) {
         fclose(f);
         metric_set(&s->load.metric, CPU_TELEMETRY_ERROR,
-                   CPU_TELEMETRY_UNIT_NONE, stamp, path, "loadavg data malformed or inconsistent");
+                   CPU_TELEMETRY_UNIT_NONE, stamp, path, "loadavg data malformed");
         return;
     }
     fclose(f);
-    s->load.average_1m = a;
-    s->load.average_5m = b;
-    s->load.average_15m = d;
-    s->load.runnable_tasks = runnable;
-    s->load.total_tasks = total;
-    s->load.last_pid = (uint64_t)last_pid;
+    slash = strchr(task_text, '/');
+    if (!slash) {
+        metric_set(&s->load.metric, CPU_TELEMETRY_ERROR,
+                   CPU_TELEMETRY_UNIT_NONE, stamp, path, "loadavg task count malformed");
+        return;
+    }
+    *slash = '\0';
+    if (parse_nonnegative_double(a_text, &s->load.average_1m) != 0 ||
+        parse_nonnegative_double(b_text, &s->load.average_5m) != 0 ||
+        parse_nonnegative_double(c_text, &s->load.average_15m) != 0 ||
+        parse_u64(task_text, &runnable) != 0 ||
+        parse_u64(slash + 1, &total) != 0 ||
+        parse_u64(pid_text, &last_pid) != 0 ||
+        runnable > UINT_MAX || total > UINT_MAX || runnable > total) {
+        metric_set(&s->load.metric, CPU_TELEMETRY_ERROR,
+                   CPU_TELEMETRY_UNIT_NONE, stamp, path, "loadavg values invalid or inconsistent");
+        return;
+    }
+    s->load.runnable_tasks = (unsigned int)runnable;
+    s->load.total_tasks = (unsigned int)total;
+    s->load.last_pid = last_pid;
     metric_set(&s->load.metric, CPU_TELEMETRY_OK,
                CPU_TELEMETRY_UNIT_NONE, stamp, path, "");
 }
