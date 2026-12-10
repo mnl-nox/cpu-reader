@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### Added
+- Added a PTY smoke test for the interactive ncurses process monitor.
+- Added Open Source engineering comparisons and a CI/CD security threat model.
+- Added weekly Dependabot updates for GitHub Actions dependencies.
+
+### Changed
+- Reworked the project README and minimal static website with the existing logo, project badges, feature status and technical documentation links.
+- Expanded CI to compile the ncurses monitor with GCC/Clang and ARM64, run a pseudo-terminal smoke test, and include the monitor in distribution audits.
+- Pinned GitHub Actions dependencies to verified full commit SHAs and restricted Pages deployment to pushes on main.
+- Hardened process sampling against PID reuse with PID/starttime identity and a bounded cache; sanitized terminal output from process names and arguments.
+- Documented the experimental process monitor's architecture, limitations and validation requirements.
+
+### Validation status
+- Validation is pending for this branch. Do not treat the previous core-only distribution audit as evidence that the new monitor or redesigned site has passed CI.
+
+
 ### Documentation
 - Rewrote the root README as a professional project entry point with scope, quick start, API example, metric semantics, security notes and links to detailed documentation.
 - Expanded the FAQ into a comprehensive Q&A covering installation, metric interpretation, API ownership, concurrency, security and project roadmap.
