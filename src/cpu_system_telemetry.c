@@ -84,6 +84,8 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
     char line[1024];
     size_t count = 0;
     int malformed = 0;
+    uint64_t aggregate_total = 0, aggregate_idle = 0;
+    int aggregate_seen = 0;
     if (!f) {
         metric_set(&s->cpu_metric, CPU_TELEMETRY_UNAVAILABLE, CPU_TELEMETRY_UNIT_PERCENT,
                    stamp, "/proc/stat", strerror(errno));
@@ -94,6 +96,24 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
         uint64_t v[10] = {0}, total = 0, idle = 0, prev_total, prev_idle;
         unsigned int id;
         int n = 0, i;
+        if (strncmp(line, "cpu ", 4) == 0) {
+            char *q = line + 4, *qend;
+            uint64_t av[8] = {0}, at = 0, ai = 0;
+            int j;
+            for (j = 0; j < 8; ++j) {
+                while (*q == ' ' || *q == '\\t') ++q;
+                errno = 0; av[j] = strtoull(q, &qend, 10);
+                if (errno || qend == q) break;
+                q = qend;
+            }
+            if (j >= 4) {
+                for (j = 0; j < 8; ++j) { if (add_u64(at, av[j], &at) != 0) break; }
+                if (j == 8 && add_u64(av[3], av[4], &ai) == 0) {
+                    aggregate_total = at; aggregate_idle = ai; aggregate_seen = 1;
+                }
+            }
+            continue;
+        }
         if (strncmp(line, "cpu", 3) != 0 || !isdigit((unsigned char)line[3])) continue;
         errno = 0;
         id = (unsigned int)strtoul(line + 3, &end, 10);
@@ -110,7 +130,7 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
             p = next;
             while (*p == ' ' || *p == '\t') ++p;
         }
-        if (n < 4 || malformed) continue;
+        if (n < 4) { malformed = 1; continue; }
         for (i = 0; i < 8 && i < n; ++i) {
             if (add_u64(total, v[i], &total) != 0) { malformed = 1; break; }
         }
@@ -126,9 +146,7 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
             uint64_t dt = total - prev_total, di = idle - prev_idle;
             if (di <= dt) {
                 s->cpus[count].usage.status = CPU_TELEMETRY_OK;
-                s->cpus[count].usage.value = 0; /* no value field in metric; see usage below */
-                snprintf(s->cpus[count].usage.message, sizeof(s->cpus[count].usage.message),
-                         "%.6f", 100.0 * (double)(dt - di) / (double)dt);
+                s->cpus[count].usage.value = 100.0 * (double)(dt - di) / (double)dt;
             } else {
                 s->cpus[count].usage.status = CPU_TELEMETRY_ERROR;
                 snprintf(s->cpus[count].usage.message, sizeof(s->cpus[count].usage.message), "idle delta exceeds total delta");
@@ -137,8 +155,20 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
             s->cpus[count].usage.status = CPU_TELEMETRY_BASELINE;
             snprintf(s->cpus[count].usage.message, sizeof(s->cpus[count].usage.message), "baseline sample");
         }
-        s->cpus[count].frequency.status = CPU_TELEMETRY_UNAVAILABLE;
-        s->cpus[count].frequency.unit = CPU_TELEMETRY_UNIT_MHZ;
+        {
+            char freq_path[256], freq_text[64];
+            FILE *ff;
+            unsigned long long khz;
+            snprintf(freq_path, sizeof(freq_path), "/sys/devices/system/cpu/cpu%u/cpufreq/scaling_cur_freq", id);
+            ff = fopen(freq_path, "r");
+            if (ff && fgets(freq_text, sizeof(freq_text), ff) && parse_u64(freq_text, (uint64_t *)&khz) == 0 && khz > 0) {
+                metric_set(&s->cpus[count].frequency, CPU_TELEMETRY_OK, CPU_TELEMETRY_UNIT_MHZ, stamp, freq_path, "");
+                s->cpus[count].frequency.value = (double)khz / 1000.0;
+            } else {
+                metric_set(&s->cpus[count].frequency, CPU_TELEMETRY_UNAVAILABLE, CPU_TELEMETRY_UNIT_MHZ, stamp, freq_path, "per-CPU cpufreq source unavailable");
+            }
+            if (ff) fclose(ff);
+        }
         ++count;
     }
     fclose(f);
@@ -148,8 +178,20 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
                    stamp, "/proc/stat", "no valid per-CPU counters");
         return -1;
     }
-    metric_set(&s->cpu_metric, malformed ? CPU_TELEMETRY_PARTIAL : CPU_TELEMETRY_OK,
-               CPU_TELEMETRY_UNIT_PERCENT, stamp, "/proc/stat", malformed ? "some CPU records were invalid or exceeded limits" : "");
+    if (aggregate_seen && ctx->aggregate_valid && aggregate_total >= ctx->aggregate_total &&
+        aggregate_idle >= ctx->aggregate_idle && aggregate_total > ctx->aggregate_total) {
+        uint64_t dt = aggregate_total - ctx->aggregate_total;
+        uint64_t di = aggregate_idle - ctx->aggregate_idle;
+        if (di <= dt) {
+            s->cpu_metric.value = 100.0 * (double)(dt - di) / (double)dt;
+            metric_set(&s->cpu_metric, malformed ? CPU_TELEMETRY_PARTIAL : CPU_TELEMETRY_OK,
+                       CPU_TELEMETRY_UNIT_PERCENT, stamp, "/proc/stat", malformed ? "some CPU records were invalid" : "");
+            s->cpu_metric.value = 100.0 * (double)(dt - di) / (double)dt;
+        }
+    } else {
+        metric_set(&s->cpu_metric, CPU_TELEMETRY_BASELINE, CPU_TELEMETRY_UNIT_PERCENT, stamp,
+                   "/proc/stat", "baseline aggregate sample");
+    }
     return 0;
 }
 
@@ -293,11 +335,71 @@ int cpu_system_collect(cpu_system_context_t *context,const cpu_system_options_t 
     snapshot->abi_version=CPU_TELEMETRY_ABI_VERSION; snapshot->struct_size=sizeof(*snapshot); snapshot->timestamp_ns=stamp;
     (void)read_cpu_domain(context,snapshot,stamp);
     read_memory_domain(snapshot,stamp);
+    {
+        const char *thermal_root = env_path("CPU_READER_THERMAL_PATH", "/sys/class/thermal");
+        const char *override = getenv("CPU_READER_CPU_TEMP_PATH");
+        char path[512], type_path[512], type[128], value[64];
+        FILE *tf = NULL, *vf = NULL;
+        int found = 0;
+        if (override && *override) {
+            snprintf(path, sizeof(path), "%s", override);
+            vf = fopen(path, "r");
+            if (vf && fgets(value, sizeof(value), vf)) {
+                uint64_t milli;
+                if (parse_u64(value, &milli) == 0 && milli <= 200000ULL) {
+                    metric_set(&snapshot->temperature, CPU_TELEMETRY_OK, CPU_TELEMETRY_UNIT_CELSIUS, stamp, path, "explicit override");
+                    snapshot->temperature.value = (double)milli / 1000.0; found = 1;
+                }
+            }
+            if (vf) fclose(vf);
+        } else {
+            unsigned int zone;
+            for (zone = 0; zone < 256 && !found; ++zone) {
+                snprintf(type_path, sizeof(type_path), "%s/thermal_zone%u/type", thermal_root, zone);
+                tf = fopen(type_path, "r");
+                if (!tf) continue;
+                if (!fgets(type, sizeof(type), tf)) { fclose(tf); continue; }
+                fclose(tf);
+                if (!strstr(type, "cpu") && !strstr(type, "CPU") && !strstr(type, "x86_pkg")) continue;
+                snprintf(path, sizeof(path), "%s/thermal_zone%u/temp", thermal_root, zone);
+                vf = fopen(path, "r");
+                if (vf && fgets(value, sizeof(value), vf)) {
+                    uint64_t milli;
+                    if (parse_u64(value, &milli) == 0 && milli <= 200000ULL) {
+                        metric_set(&snapshot->temperature, CPU_TELEMETRY_OK, CPU_TELEMETRY_UNIT_CELSIUS, stamp, path, type);
+                        snapshot->temperature.value = (double)milli / 1000.0; found = 1;
+                    }
+                }
+                if (vf) fclose(vf);
+            }
+        }
+        if (!found) metric_set(&snapshot->temperature, CPU_TELEMETRY_UNAVAILABLE, CPU_TELEMETRY_UNIT_CELSIUS, stamp,
+                               thermal_root, "no supported CPU thermal zone exposed");
+    }
     read_psi_file(env_path("CPU_READER_PSI_CPU_PATH","/proc/pressure/cpu"),&snapshot->psi_cpu,stamp);
     read_psi_file(env_path("CPU_READER_PSI_MEMORY_PATH","/proc/pressure/memory"),&snapshot->psi_memory,stamp);
     read_psi_file(env_path("CPU_READER_PSI_IO_PATH","/proc/pressure/io"),&snapshot->psi_io,stamp);
     read_network_domain(context,options,snapshot,stamp);
     read_block_domain(context,snapshot,stamp);
     save_context(context,snapshot,stamp,options->include_loopback);
+    {
+        FILE *af = fopen(env_path("CPU_READER_PROC_STAT_PATH", "/proc/stat"), "r");
+        if (af) {
+            char al[1024];
+            if (fgets(al, sizeof(al), af) && strncmp(al, "cpu ", 4) == 0) {
+                char *q = al + 4, *qe;
+                uint64_t v[8] = {0}, total = 0, idle = 0;
+                int j;
+                for (j = 0; j < 8; ++j) { while (*q == ' ' || *q == '\\t') ++q; errno=0; v[j]=strtoull(q,&qe,10); if(errno||qe==q)break; q=qe; }
+                if (j == 8) {
+                    for (j=0;j<8;j++) if(add_u64(total,v[j],&total)!=0)break;
+                    if(j==8 && add_u64(v[3],v[4],&idle)==0) {
+                        context->aggregate_total=total; context->aggregate_idle=idle; context->aggregate_valid=1;
+                    }
+                }
+            }
+            fclose(af);
+        }
+    }
     return 0;
 }
