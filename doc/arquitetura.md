@@ -21,6 +21,7 @@ legada enquanto permanece compilável em modo C99.
 - **Telemetria — `src/cpu_telemetry.c`:** encapsula leitura de temperatura
   (`sysfs` térmico ou override), clock atual (`cpufreq` com fallback para
   `cpu MHz`) e processos executáveis via `/proc/loadavg`.
+- **API de processos — `include/cpu_process.h` e `src/cpu_process.c`:** snapshots de inventário com identidade PID + starttime, CPU%, RSS/VSZ, UID, estado, PPID, nice e thread count; ações mutáveis validam identidade e usam permissões normais do kernel.
 - **Telemetria de sistema — `include/cpu_system_telemetry.h` e `src/cpu_system_telemetry.c`:** snapshot versionado com CPU lógica, frequência por CPU quando exportada, temperatura CPU/package, RAM/swap, PSI, rede e I/O de bloco. Usa arrays fixos limitados e contexto caller-owned para deltas.
 - **Uso — `src/cpu_usage.c`:** lê os oito primeiros contadores agregados da
   linha `cpu` em `/proc/stat`, valida todos os tokens adicionais e calcula o
