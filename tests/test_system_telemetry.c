@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <unistd>
+#include <unistd.h>
 
 static int write_text(const char *path, const char *text) {
     FILE *f = fopen(path, "w");
