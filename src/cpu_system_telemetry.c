@@ -78,7 +78,7 @@ static int cpu_find_previous(const cpu_system_context_t *ctx, unsigned int id,
     return -1;
 }
 
-static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
+static int read_cpu_domain(const cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
                            uint64_t stamp) {
     FILE *f = fopen(env_path("CPU_READER_PROC_STAT_PATH", "/proc/stat"), "r");
     char line[1024];
@@ -92,7 +92,7 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
         return -1;
     }
     while (fgets(line, sizeof(line), f)) {
-        char label[32], *p = line, *end;
+        char label[32], *end;\n        const char *p = line;
         uint64_t v[10] = {0}, total = 0, idle = 0, prev_total, prev_idle;
         unsigned int id;
         int n = 0, i;
@@ -256,7 +256,7 @@ static int find_net_previous(const cpu_system_context_t *ctx,const char *name,ui
     size_t i; for(i=0;i<ctx->network_count;i++) if(!strcmp(ctx->network[i].name,name)){*rx=ctx->network[i].rx;*tx=ctx->network[i].tx;return 0;} return -1;
 }
 
-static void read_network_domain(cpu_system_context_t *ctx,const cpu_system_options_t *opt,cpu_system_snapshot_t *s,uint64_t stamp) {
+static void read_network_domain(const cpu_system_context_t *ctx,const cpu_system_options_t *opt,cpu_system_snapshot_t *s,uint64_t stamp) {
     FILE *f=fopen(env_path("CPU_READER_NET_DEV_PATH","/proc/net/dev"),"r"); char line[512];
     if(!f){metric_set(&s->network_metric,CPU_TELEMETRY_UNAVAILABLE,CPU_TELEMETRY_UNIT_BYTES_PER_SECOND,stamp,"/proc/net/dev",strerror(errno));return;}
     (void)fgets(line,sizeof(line),f); (void)fgets(line,sizeof(line),f);
@@ -285,7 +285,7 @@ static int find_block_previous(const cpu_system_context_t *ctx,const char *name,
     size_t i; for(i=0;i<ctx->block_count;i++) if(!strcmp(ctx->blocks[i].name,name)){*r=ctx->blocks[i].read_bytes;*w=ctx->blocks[i].written_bytes;return 0;} return -1;
 }
 
-static void read_block_domain(cpu_system_context_t *ctx,cpu_system_snapshot_t *s,uint64_t stamp) {
+static void read_block_domain(const cpu_system_context_t *ctx,cpu_system_snapshot_t *s,uint64_t stamp) {
     FILE *f=fopen(env_path("CPU_READER_DISKSTATS_PATH","/proc/diskstats"),"r"); char line[512];
     if(!f){metric_set(&s->block_metric,CPU_TELEMETRY_UNAVAILABLE,CPU_TELEMETRY_UNIT_BYTES_PER_SECOND,stamp,"/proc/diskstats",strerror(errno));return;}
     while(fgets(line,sizeof(line),f)) {
@@ -318,7 +318,7 @@ static void save_context(cpu_system_context_t *ctx,const cpu_system_snapshot_t *
     if(f){char line[1024];ctx->cpu_count=0;while(fgets(line,sizeof(line),f)){unsigned int id;unsigned long long v[8]={0};char *p=line+3,*end;int j;
       if(strncmp(line,"cpu",3)||!isdigit((unsigned char)line[3]))continue;
       unsigned long parsed_id=strtoul(line+3,&end,10);if(parsed_id>UINT_MAX)continue;id=(unsigned int)parsed_id;p=end;
-      for(j=0;j<8;j++){while(*p==' '||*p=='\t')p++;if(*p=='-'||*p=='+')break;errno=0;v[j]=strtoull(p,&end,10);if(errno||end==p||*p=='-'||*p=='+')break;p=end;}
+      for(j=0;j<8;j++){while(*p==' '||*p=='\t')p++;if(*p=='-'||*p=='+')break;errno=0;v[j]=strtoull(p,&end,10);if(errno||end==p)break;p=end;}
       if(j<4||ctx->cpu_count>=CPU_TELEMETRY_MAX_CPUS)continue;
       uint64_t total=0,idle=v[3]+(j>4?v[4]:0);for(j=0;j<8;j++){if(add_u64(total,v[j],&total)!=0)break;}
       if(j<8)continue;ctx->cpus[ctx->cpu_count].id=id;ctx->cpus[ctx->cpu_count].total=total;ctx->cpus[ctx->cpu_count].idle=idle;ctx->cpu_count++;
@@ -387,7 +387,7 @@ int cpu_system_collect(cpu_system_context_t *context,const cpu_system_options_t 
     read_psi_file(env_path("CPU_READER_PSI_IO_PATH","/proc/pressure/io"),&snapshot->psi_io,stamp);
     read_network_domain(context,options,snapshot,stamp);
     read_block_domain(context,snapshot,stamp);
-    save_context(context,snapshot,stamp,options->include_loopback);
+    save_context(context,stamp,options->include_loopback);
     {
         FILE *af = fopen(env_path("CPU_READER_PROC_STAT_PATH", "/proc/stat"), "r");
         if (af) {
