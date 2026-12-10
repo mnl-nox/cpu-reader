@@ -126,11 +126,13 @@ int main(void) {
     /* Malformed optional PSI and incoherent memory are isolated per domain. */
     snprintf(path,sizeof(path),"%s/psi-cpu",dir);
     if (write_text(path,"some avg10=bad avg60=0 avg300=0 total=1\n") != 0) return 1;
+    snprintf(path,sizeof(path),"%s/loadavg",dir);
+    if (write_text(path,"nan -1 0 4/2 123\\n") != 0) return 1;
     snprintf(path,sizeof(path),"%s/meminfo",dir);
     if (write_text(path,"MemTotal: 18446744073709551615 kB\nMemAvailable: 1 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n") != 0) return 1;
     if (cpu_system_collect(&context,&options,&second) != 0) return 1;
     if (second.memory.metric.status != CPU_TELEMETRY_ERROR ||
-        second.psi_cpu.metric.status != CPU_TELEMETRY_ERROR) {
+        second.psi_cpu.metric.status != CPU_TELEMETRY_ERROR ||\n        second.load.metric.status != CPU_TELEMETRY_ERROR) {
         fprintf(stderr,"malformed memory/PSI fixtures were not reported as errors\n"); return 1;
     }
     cpu_system_context_cleanup(&context);
