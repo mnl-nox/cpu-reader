@@ -10,7 +10,7 @@ CPU Reader é um projeto Linux/C99 com três produtos relacionados, mas distinto
 2. **Frontends:** monitores ncurses e GTK4 que consomem métricas do sistema.
 3. **Ferramentas de engenharia:** testes, benchmarks, documentação, empacotamento e CI.
 
-O monitor de processos examples/htop.c é um frontend experimental independente. Nesta versão, ele lê /proc diretamente e ainda não consome uma API pública de inventário de processos. Isso é uma dívida arquitetural conhecida, não uma capacidade da biblioteca.
+O monitor examples/htop.c consome a API pública de telemetria para CPU lógica, memória, swap, PSI, load average, rede e I/O de bloco. Ele ainda lê /proc diretamente para o inventário e os campos específicos de cada processo; a API pública de processos é o item 2 do roadmap.
 
 ## Projetos de referência
 
@@ -69,17 +69,16 @@ O monitor de processos examples/htop.c é um frontend experimental independente.
 - Snapshots devem ter ownership e ciclo de vida documentados.
 - Falhas parciais devem preservar métricas válidas de outros subsistemas.
 - A API pública deve evoluir aditivamente; alterações incompatíveis exigem ADR e política de versão.
-- A UI deve consumir a API pública quando o contrato de coleta estiver estabilizado.
+- A UI deve consumir a API pública de telemetria; os contratos beta permanecem versionados e documentados até a estabilização da ABI.
 
 ## Dívida técnica e sequência recomendada
 
-1. Criar API pública para memória, swap, PSI e CPU por processador lógico.
-2. Criar API pública para inventário de processos com snapshots e status por campo.
-3. Migrar examples/htop.c para consumir essa API, removendo parsers duplicados.
-4. Criar fixtures determinísticas de /proc para processos que desaparecem, PID reutilizado, comm com parênteses, linhas truncadas e contadores regressivos.
-5. Adicionar árvore de processos, threads e operações administrativas somente após estabilizar a API e os testes.
-6. Implementar rede e I/O com contadores absolutos separados de taxas calculadas.
-7. Considerar exportação remota somente com threat model, autenticação e configuração explícita.
+1. **Concluído no item 1:** API pública beta para CPU por processador lógico, frequência por CPU quando exposta, temperatura CPU/package, RAM, swap, PSI, load average, rede RX/TX e I/O de bloco. Inclui snapshots, estados, timestamps monotônicos, fixtures e integração aos monitores.
+2. **Próximo — item 2:** API pública de inventário de processos com snapshots e status por campo, identidade PID + starttime e tolerância a processos que desaparecem durante a coleta.
+3. Migrar o inventário de examples/htop.c para a API pública de processos, removendo o parsing duplicado.
+4. Adicionar árvore de processos, threads, busca e filtros avançados, sinais, nice e afinidade de CPU com confirmação, autorização e testes.
+5. Cobrir PID reutilizado, comm com parênteses, linhas truncadas, namespaces, processos zumbis e limites de permissão com fixtures determinísticas.
+6. Considerar exportação remota somente com threat model, autenticação e configuração explícita.
 
 ## Referências primárias
 
