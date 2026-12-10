@@ -30,7 +30,7 @@ typedef struct {
     GtkWidget *model, *usage_value, *usage_bar, *physical_cores;
     GtkWidget *logical_processors, *temperature, *frequency, *processes;
     GtkWidget *memory_label, *memory_bar, *swap_label, *swap_bar;
-    GtkWidget *load_label, *disk_label, *network_label, *status;
+    GtkWidget *load_label, *disk_label, *network_label, *psi_label, *status;
     GtkWidget *cores_grid;
     CoreRow cores[MAX_CPUS];
     int core_count;
@@ -259,6 +259,7 @@ static void on_shutdown(GApplication *app, gpointer data) {
         d->refresh_source = 0;
     }
     cpu_cleanup();
+    cpu_system_context_cleanup(&d->telemetry_context);
 }
 
 static void on_activate(GtkApplication *app, gpointer data) {
@@ -365,15 +366,14 @@ static void on_activate(GtkApplication *app, gpointer data) {
     gtk_box_append(GTK_BOX(system_box), d->load_label);
     gtk_box_append(GTK_BOX(system_box), d->disk_label);
     gtk_box_append(GTK_BOX(system_box), d->network_label);
+    d->psi_label = gtk_label_new("Consultando PSI…");
+    gtk_label_set_xalign(GTK_LABEL(d->psi_label), 0.0f);
+    gtk_box_append(GTK_BOX(system_box), d->psi_label);
     gtk_grid_attach(GTK_GRID(grid), card("SISTEMA", system_box), 0, 5, 2, 1);
 
-    d->core_count = 0;
-    {
-        CpuSample samples[MAX_CPUS] = {{0}};
-        float aggregate;
-        if (read_cpu_samples(samples, &d->core_count, &aggregate) != 0) d->core_count = 0;
-        if (d->core_count > MAX_CPUS) d->core_count = MAX_CPUS;
-    }
+    (void)cpu_system_collect(&d->telemetry_context, &d->telemetry_options, &d->telemetry);
+    d->core_count = (int)d->telemetry.cpu_count;
+    if (d->core_count > MAX_CPUS) d->core_count = MAX_CPUS;
     for (i = 0; i < d->core_count; i++) {
         GtkWidget *label = gtk_label_new("Aguardando amostra");
         GtkWidget *bar = gtk_progress_bar_new();
@@ -419,6 +419,8 @@ int main(int argc, char **argv) {
         printf("Uso: cpu-reader [--version|--help]\n");
         return 0;
     }
+    (void)cpu_system_context_init(&dashboard.telemetry_context);
+    cpu_system_options_init(&dashboard.telemetry_options);
     if (cpu_init() != 0) {
         fprintf(stderr, "CPU Reader: não foi possível inicializar a biblioteca.\n");
         return 1;
