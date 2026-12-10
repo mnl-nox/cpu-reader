@@ -47,7 +47,7 @@ The core library does not depend on ncurses or GTK4.
 
 The examples/htop.c frontend uses the public system telemetry API for per-logical-CPU usage, RAM/swap, CPU temperature, PSI, network rates and block I/O, while reading /proc directly for the process inventory. It provides PID, PPID, user, state, CPU%, memory%, RSS and command line, with filtering, sorting and confirmed SIGTERM.
 
-This frontend is **not yet backed by a public process-telemetry API** and is not full feature parity with htop. Process tree, thread view, per-core graphs, I/O rates, configurable columns and deterministic procfs fixtures remain planned work. See the [engineering comparison](doc/engineering-reference.md).
+This frontend is **not yet backed by a public process-telemetry API** and is not full feature parity with htop. Process tree, thread view, configurable columns and a public process-telemetry API remain planned work. See the [engineering comparison](doc/engineering-reference.md).
 
 ## Quick start
 
@@ -163,7 +163,7 @@ The library distinguishes valid values, baseline, unavailable metrics and errors
 - [Open Source engineering comparison](doc/engineering-reference.md)
 - [System telemetry roadmap](doc/system-telemetry-roadmap.md)
 - [System telemetry C API](wiki/System-Telemetry-API.md)
-- [System telemetry API design](doc/telemetry-api-design.md) (proposal; not yet implemented)
+- [System telemetry API design](doc/telemetry-api-design.md) (contracts, units and implementation decisions)
 - [Functional requirements](doc/requerimentos.md)
 - [Non-functional requirements](doc/requisitos-nao-funcionais.md)
 - [Architecture decision records](doc/architecture-decision-records.md)
