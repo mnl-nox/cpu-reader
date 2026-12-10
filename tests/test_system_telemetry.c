@@ -19,6 +19,7 @@ static int set_fixture_env(const char *dir) {
 #define SET_PATH(var, file) do { snprintf(path,sizeof(path),"%s/%s",dir,file); if(setenv(var,path,1)!=0)return -1; } while(0)
     SET_PATH("CPU_READER_PROC_STAT_PATH","stat");
     SET_PATH("CPU_READER_MEMINFO_PATH","meminfo");
+    SET_PATH("CPU_READER_LOADAVG_PATH","loadavg");
     SET_PATH("CPU_READER_NET_DEV_PATH","netdev");
     SET_PATH("CPU_READER_DISKSTATS_PATH","diskstats");
     SET_PATH("CPU_READER_PSI_CPU_PATH","psi-cpu");
@@ -31,7 +32,7 @@ static int set_fixture_env(const char *dir) {
 
 static void clear_fixture_env(void) {
     unsetenv("CPU_READER_PROC_STAT_PATH"); unsetenv("CPU_READER_MEMINFO_PATH");
-    unsetenv("CPU_READER_NET_DEV_PATH"); unsetenv("CPU_READER_DISKSTATS_PATH");
+    unsetenv("CPU_READER_LOADAVG_PATH"); unsetenv("CPU_READER_NET_DEV_PATH"); unsetenv("CPU_READER_DISKSTATS_PATH");
     unsetenv("CPU_READER_PSI_CPU_PATH"); unsetenv("CPU_READER_PSI_MEMORY_PATH");
     unsetenv("CPU_READER_PSI_IO_PATH"); unsetenv("CPU_READER_CPU_TEMP_PATH");
 }
@@ -48,6 +49,7 @@ int main(void) {
     if (set_fixture_env(dir) != 0) return 1;
 #define WRITE(file, body) do { snprintf(path,sizeof(path),"%s/%s",dir,file); if(write_text(path,body)!=0){perror(file);return 1;} } while(0)
     WRITE("stat", "cpu 100 0 50 850 0 0 0 0\ncpu0 50 0 25 425 0 0 0 0\ncpu2 50 0 25 425 0 0 0 0\n");
+    WRITE("loadavg", "1.25 0.75 0.50 3/120 4567\n");
     WRITE("meminfo", "MemTotal: 1000 kB\nMemAvailable: 400 kB\nMemFree: 300 kB\nSwapTotal: 100 kB\nSwapFree: 60 kB\n");
     WRITE("netdev", "Inter-| Receive | Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n eth0: 1000 1 0 0 0 0 0 0 2000 1 0 0 0 0 0 0\n");
     WRITE("diskstats", "8 0 sda 1 0 10 0 2 0 20 0 0 0 0\n");
@@ -62,6 +64,7 @@ int main(void) {
     if (first.cpu_count != 2 || first.cpus[0].usage.status != CPU_TELEMETRY_BASELINE ||
         first.memory.used_percent < 59.9 || first.memory.used_percent > 60.1 ||
         first.swap.used_percent < 39.9 || first.swap.used_percent > 40.1 ||
+        first.load.metric.status != CPU_TELEMETRY_OK || first.load.runnable != 3 || first.load.total_processes != 120 || first.load.last_pid != 4567 ||
         first.temperature.status != CPU_TELEMETRY_OK ||
         first.temperature.value < 41.9 || first.temperature.value > 42.1 ||
         first.psi_cpu.metric.status != CPU_TELEMETRY_OK) {
@@ -115,7 +118,7 @@ int main(void) {
     cpu_system_context_cleanup(&context);
     clear_fixture_env();
     {
-        const char *files[]={"stat","meminfo","netdev","diskstats","psi-cpu","psi-memory","psi-io","temperature"};
+        const char *files[]={"stat","meminfo","loadavg","netdev","diskstats","psi-cpu","psi-memory","psi-io","temperature"};
         for(i=0;i<sizeof(files)/sizeof(files[0]);i++){snprintf(path,sizeof(path),"%s/%s",dir,files[i]);unlink(path);}
     }
     rmdir(dir);
