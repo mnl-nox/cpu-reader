@@ -17,6 +17,7 @@ O snapshot pode ser parcial: uma falha de sensor ou interface não descarta mét
 | CPU por processador lógico | `/proc/stat`, `/sys/devices/system/cpu` | ID real, uso percentual e frequência atual quando exposta |
 | Temperatura | `/sys/class/thermal`, hwmon | Temperatura de pacote/CPU quando a associação puder ser demonstrada |
 | Memória e swap | `/proc/meminfo` | bytes totais, disponíveis/livres, usados e percentuais |
+| Load average e runnable | `/proc/loadavg` | médias 1/5/15 min, processos runnable/total e último PID |
 | Pressão (PSI) | `/proc/pressure/cpu`, `memory`, `io` | avg10/avg60/avg300 e total em microssegundos |
 | Rede | `/proc/net/dev` | RX/TX absolutos em bytes e taxas em bytes/s |
 | I/O de bloco | `/proc/diskstats` | bytes lidos/escritos e taxas por dispositivo |
