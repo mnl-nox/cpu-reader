@@ -311,34 +311,48 @@ static void draw(void)
     mvprintw(2, 0, "Sort: %s  Filter: %s",
              sort_mode == 1 ? "MEM" : sort_mode == 2 ? "PID" : "CPU",
              filter_text[0] ? filter_text : "(none)");
-    if (mem_total_kb > 0 && mem_available_kb <= mem_total_kb) {
-        if (swap_total_kb > 0 && swap_free_kb <= swap_total_kb)
-            mvprintw(3, 0, "RAM: %.1f/%.1f GiB used (%.1f%%)  Swap: %.1f/%.1f GiB",
-                     (double)(mem_total_kb - mem_available_kb) / 1048576.0,
-                     (double)mem_total_kb / 1048576.0,
-                     100.0 * (double)(mem_total_kb - mem_available_kb) / (double)mem_total_kb,
-                     (double)(swap_total_kb - swap_free_kb) / 1048576.0,
-                     (double)swap_total_kb / 1048576.0);
+    if (system_snapshot.memory.metric.status == CPU_TELEMETRY_OK ||
+        system_snapshot.memory.metric.status == CPU_TELEMETRY_PARTIAL) {
+        char ram_bar[11], swap_bar[11];
+        int ram_fill = (int)(system_snapshot.memory.used_percent / 10.0);
+        int swap_fill = system_snapshot.swap.metric.status == CPU_TELEMETRY_OK
+                            ? (int)(system_snapshot.swap.used_percent / 10.0) : 0;
+        size_t k;
+        if (ram_fill < 0) ram_fill = 0; if (ram_fill > 10) ram_fill = 10;
+        if (swap_fill < 0) swap_fill = 0; if (swap_fill > 10) swap_fill = 10;
+        for (k = 0; k < 10; ++k) { ram_bar[k] = k < (size_t)ram_fill ? '=' : '.'; swap_bar[k] = k < (size_t)swap_fill ? '=' : '.'; }
+        ram_bar[10] = '\0'; swap_bar[10] = '\0';
+        if (system_snapshot.swap.metric.status == CPU_TELEMETRY_OK)
+            mvprintw(3, 0, "RAM [%s] %5.1f%%  Swap [%s] %5.1f%%",
+                     ram_bar, system_snapshot.memory.used_percent,
+                     swap_bar, system_snapshot.swap.used_percent);
         else
-            mvprintw(3, 0, "RAM: %.1f/%.1f GiB used (%.1f%%)  Swap: unavailable",
-                     (double)(mem_total_kb - mem_available_kb) / 1048576.0,
-                     (double)mem_total_kb / 1048576.0,
-                     100.0 * (double)(mem_total_kb - mem_available_kb) / (double)mem_total_kb);
+            mvprintw(3, 0, "RAM [%s] %5.1f%%  Swap unavailable",
+                     ram_bar, system_snapshot.memory.used_percent);
     } else {
-        mvprintw(3, 0, "RAM: unavailable  Swap: unavailable");
+        mvprintw(3, 0, "RAM unavailable  Swap unavailable");
     }
 
     cpu_line[0] = '\0';
     used = (size_t)snprintf(cpu_line, sizeof(cpu_line), "Per-CPU:");
     for (i = 0; i < system_snapshot.cpu_count && used < sizeof(cpu_line); ++i) {
-        int written;
-        if (system_snapshot.cpus[i].usage.status == CPU_TELEMETRY_OK)
+        int written, fill = 0;
+        char bar[11];
+        size_t k;
+        if (system_snapshot.cpus[i].usage.status == CPU_TELEMETRY_OK) {
+            fill = (int)(system_snapshot.cpus[i].usage.value / 10.0);
+            if (fill < 0) fill = 0; if (fill > 10) fill = 10;
+            for (k = 0; k < 10; ++k) bar[k] = k < (size_t)fill ? '=' : '.';
+            bar[10] = '\0';
             written = snprintf(cpu_line + used, sizeof(cpu_line) - used,
-                               " CPU%u %.0f%%", system_snapshot.cpus[i].id,
-                               system_snapshot.cpus[i].usage.value);
-        else
+                               " CPU%u [%s] %3.0f%%", system_snapshot.cpus[i].id,
+                               bar, system_snapshot.cpus[i].usage.value);
+        } else {
+            for (k = 0; k < 10; ++k) bar[k] = '.';
+            bar[10] = '\0';
             written = snprintf(cpu_line + used, sizeof(cpu_line) - used,
-                               " CPU%u --", system_snapshot.cpus[i].id);
+                               " CPU%u [%s] --", system_snapshot.cpus[i].id, bar);
+        }
         if (written < 0 || (size_t)written >= sizeof(cpu_line) - used) break;
         used += (size_t)written;
     }
