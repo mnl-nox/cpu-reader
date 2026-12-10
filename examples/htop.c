@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <signal.h>
 #include <stdint.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,7 +14,7 @@
 #include <pwd.h>
 
 #define MAX_ROWS 4096
-#define PID_CACHE 1048576U
+#define SAMPLE_CACHE_SIZE 32768U
 #define REFRESH_MS 1000
 
 typedef struct {
@@ -32,8 +33,15 @@ typedef struct {
 
 static Proc rows[MAX_ROWS];
 static size_t row_count;
-static unsigned long long *previous_ticks;
-static unsigned long long *previous_starttime;
+typedef struct {
+    pid_t pid;
+    unsigned long long starttime;
+    unsigned long long ticks;
+    int used;
+} ProcSample;
+
+static ProcSample sample_cache[SAMPLE_CACHE_SIZE];
+static size_t sample_cursor;
 static long online_cpus = 1;
 static unsigned long long previous_total;
 static long mem_total_kb;
@@ -79,6 +87,44 @@ static void read_memory(void)
     fclose(f);
 }
 
+static double update_process_sample(pid_t pid, unsigned long long starttime,
+                                     unsigned long long ticks,
+                                     unsigned long long total_delta)
+{
+    size_t start = (size_t)((unsigned long)pid % SAMPLE_CACHE_SIZE);
+    size_t slot_index = SAMPLE_CACHE_SIZE;
+    size_t i;
+    double usage = 0.0;
+
+    for (i = 0; i < SAMPLE_CACHE_SIZE; ++i) {
+        size_t index = (start + i) % SAMPLE_CACHE_SIZE;
+        ProcSample *sample = &sample_cache[index];
+        if (!sample->used) {
+            slot_index = index;
+            break;
+        }
+        if (sample->pid == pid) {
+            if (sample->starttime == starttime && total_delta > 0 &&
+                ticks >= sample->ticks) {
+                usage = 100.0 * (double)(ticks - sample->ticks) *
+                        (double)online_cpus / (double)total_delta;
+            }
+            sample->starttime = starttime;
+            sample->ticks = ticks;
+            return usage;
+        }
+    }
+
+    if (slot_index == SAMPLE_CACHE_SIZE) {
+        slot_index = sample_cursor++ % SAMPLE_CACHE_SIZE;
+    }
+    sample_cache[slot_index].pid = pid;
+    sample_cache[slot_index].starttime = starttime;
+    sample_cache[slot_index].ticks = ticks;
+    sample_cache[slot_index].used = 1;
+    return usage;
+}
+
 static int read_process(pid_t pid, Proc *p, unsigned long long total_delta)
 {
     char path[64], line[4096], *right, *save = NULL, *tok;
@@ -116,15 +162,8 @@ static int read_process(pid_t pid, Proc *p, unsigned long long total_delta)
     p->ticks = utime + stime;
     p->starttime = start;
     p->rss_kb = rss_pages > 0 ? (long)((double)rss_pages * (double)sysconf(_SC_PAGESIZE) / 1024.0) : 0;
-    if (total_delta && (unsigned long)pid < PID_CACHE &&
-        previous_starttime[pid] == p->starttime && previous_ticks[pid] &&
-        p->ticks >= previous_ticks[pid])
-        p->cpu = 100.0 * (double)(p->ticks - previous_ticks[pid]) * (double)online_cpus / (double)total_delta;
+    p->cpu = update_process_sample(pid, p->starttime, p->ticks, total_delta);
     if (mem_total_kb > 0) p->mem = 100.0 * (double)p->rss_kb / (double)mem_total_kb;
-    if ((unsigned long)pid < PID_CACHE) {
-        previous_ticks[pid] = p->ticks;
-        previous_starttime[pid] = p->starttime;
-    }
 
     snprintf(path, sizeof(path), "/proc/%ld/status", (long)pid);
     f = fopen(path, "r");
@@ -206,7 +245,7 @@ static void collect(void)
         Proc p;
         if (!isdigit((unsigned char)entry->d_name[0])) continue;
         errno = 0; value = strtol(entry->d_name, &end, 10);
-        if (errno || *end || value <= 0 || value >= (long)PID_CACHE) continue;
+        if (errno || *end || value <= 0 || value > INT_MAX) continue;
         if (read_process((pid_t)value, &p, delta) == 0) rows[n++] = p;
     }
     closedir(dir);
@@ -240,13 +279,20 @@ static void draw(void)
              total, load1, load5, load15, (unsigned long)row_count);
     mvprintw(2, 0, "Sort: %s  Filter: %s", sort_mode == 1 ? "MEM" : sort_mode == 2 ? "PID" : "CPU",
              filter_text[0] ? filter_text : "(none)");
-    if (mem_total_kb > 0 && mem_available_kb > 0)
-        mvprintw(3, 0, "RAM: %.1f/%.1f GiB usados (%.1f%%)  Swap: %.1f/%.1f GiB",
-                 (double)(mem_total_kb - mem_available_kb) / 1048576.0,
-                 (double)mem_total_kb / 1048576.0,
-                 100.0 * (double)(mem_total_kb - mem_available_kb) / (double)mem_total_kb,
-                 (double)(swap_total_kb - swap_free_kb) / 1048576.0,
-                 (double)swap_total_kb / 1048576.0);
+    if (mem_total_kb > 0 && mem_available_kb > 0 && mem_available_kb <= mem_total_kb) {
+        if (swap_total_kb > 0 && swap_free_kb <= swap_total_kb)
+            mvprintw(3, 0, "RAM: %.1f/%.1f GiB usados (%.1f%%)  Swap: %.1f/%.1f GiB",
+                     (double)(mem_total_kb - mem_available_kb) / 1048576.0,
+                     (double)mem_total_kb / 1048576.0,
+                     100.0 * (double)(mem_total_kb - mem_available_kb) / (double)mem_total_kb,
+                     (double)(swap_total_kb - swap_free_kb) / 1048576.0,
+                     (double)swap_total_kb / 1048576.0);
+        else
+            mvprintw(3, 0, "RAM: %.1f/%.1f GiB usados (%.1f%%)  Swap: indisponível",
+                     (double)(mem_total_kb - mem_available_kb) / 1048576.0,
+                     (double)mem_total_kb / 1048576.0,
+                     100.0 * (double)(mem_total_kb - mem_available_kb) / (double)mem_total_kb);
+    }
     mvprintw(5, 0, "%-7s %-8s %1s %6s %6s %8s %7s %s",
              "PID", "USER", "S", "CPU%", "MEM%", "RSS(MB)", "PPID", "COMMAND");
     hline_at(6, w);
@@ -340,12 +386,6 @@ static void terminate_selected(void)
 int main(void)
 {
     int key;
-    previous_ticks = (unsigned long long *)calloc(PID_CACHE, sizeof(*previous_ticks));
-    previous_starttime = (unsigned long long *)calloc(PID_CACHE, sizeof(*previous_starttime));
-    if (!previous_ticks || !previous_starttime) {
-        fprintf(stderr, "cpu-reader: memória insuficiente\n");
-        free(previous_ticks); free(previous_starttime); return 1;
-    }
     online_cpus = sysconf(_SC_NPROCESSORS_ONLN);
     if (online_cpus < 1) online_cpus = 1;
     initscr(); cbreak(); noecho(); keypad(stdscr, TRUE); curs_set(0);
@@ -363,7 +403,5 @@ int main(void)
         else if (key == KEY_F(9)) terminate_selected();
     }
     endwin();
-    free(previous_ticks);
-    free(previous_starttime);
     return 0;
 }
