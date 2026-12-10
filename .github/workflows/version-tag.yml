@@ -1,36 +1,68 @@
 name: Create version tag
 
 on:
-  push:
-    branches:
-      - main
+  workflow_run:
+    workflows:
+      - Continuous integration
+      - Linux distribution audit
+    types: [completed]
+    branches: [main]
 
 permissions:
-  contents: write
+  actions: read
+  contents: read
+
+concurrency:
+  group: version-tag-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
 
 jobs:
   tag-version:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
     steps:
-      - name: Check out repository history
-        uses: actions/checkout@v4
+      - name: Check out the exact validated commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
-
-      - name: Run test suite
-        run: make test
-
+      - name: Verify required workflows for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          runs="$(gh run list --commit "$TARGET_SHA" --json name,status,conclusion --limit 100)"
+          for workflow in "Continuous integration" "Linux distribution audit"; do
+            if ! jq -e --arg name "$workflow" \
+              '[.[] | select(.name == $name and .status == "completed" and .conclusion == "success")] | length > 0' \
+              <<< "$runs" >/dev/null; then
+              echo "$workflow has not passed for $TARGET_SHA; skipping tag creation."
+              exit 0
+            fi
+          done
       - name: Create semantic version tag
+        env:
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
         shell: bash
         run: |
           set -euo pipefail
 
+          if git tag --points-at "$TARGET_SHA" | grep -Eq '^v[0-9]'; then
+            echo "A version tag already points at $TARGET_SHA."
+            exit 0
+          fi
+
           latest_tag="$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1)"
           if [ -n "$latest_tag" ]; then
-            commit_range="${latest_tag}..${GITHUB_SHA}"
+            commit_range="$latest_tag..$TARGET_SHA"
           else
-            latest_tag="v0.0.0"
-            commit_range="${GITHUB_SHA}"
+            commit_range="$TARGET_SHA"
           fi
 
           subjects="$(git log --format=%s "$commit_range")"
@@ -43,7 +75,11 @@ jobs:
             exit 0
           fi
 
-          version="${latest_tag#v}"
+          if [ -n "$latest_tag" ]; then
+            version="$(printf '%s' "$latest_tag" | sed 's/^v//')"
+          else
+            version="0.0.0"
+          fi
           IFS='.' read -r major minor patch <<< "$version"
           case "$bump" in
             minor)
@@ -55,8 +91,8 @@ jobs:
               ;;
           esac
 
-          new_tag="v${major}.${minor}.${patch}"
+          printf -v new_tag 'v%d.%d.%d' "$major" "$minor" "$patch"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$new_tag" -m "Release $new_tag" "$GITHUB_SHA"
+          git tag -a "$new_tag" -m "Release $new_tag" "$TARGET_SHA"
           git push origin "$new_tag"
