@@ -9,7 +9,7 @@ Este índice organiza a documentação por tarefa e identifica a fonte de verdad
 - [Tutorial de uso](../wiki/Tutorial.md) — instalação e interpretação das métricas.
 - [Perguntas frequentes (Q&A)](../wiki/FAQ.md) — questões comuns de uso e limitações.
 - [Referência da API C](../wiki/API.md) — funções, ownership e concorrência.
-- [API de diagnóstico](../wiki/Diagnostic-API.md) — estados, erros e proveniência.
+- [API de diagnóstico](../wiki/Diagnostic-API.md) — estados, erros e proveniência.\n- [API de telemetria do sistema](../wiki/System-Telemetry-API.md) — snapshots, CPU lógica, RAM, PSI, rede e I/O de bloco.
 - [Guia de QA, validação e relatórios](qa-and-reporting.md) — como testar e registrar evidências.
 
 ## Especificação técnica
