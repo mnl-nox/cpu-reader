@@ -262,6 +262,39 @@ static void read_memory_domain(cpu_system_snapshot_t *s, uint64_t stamp) {
     } else metric_set(&s->swap.metric, CPU_TELEMETRY_UNAVAILABLE, CPU_TELEMETRY_UNIT_BYTES, stamp, "/proc/meminfo", "swap fields unavailable or inconsistent");
 }
 
+static void read_load_domain(cpu_system_snapshot_t *s, uint64_t stamp) {
+    const char *path = env_path("CPU_READER_LOADAVG_PATH", "/proc/loadavg");
+    FILE *f = fopen(path, "r");
+    char line[256];
+    unsigned int runnable = 0, total = 0;
+    unsigned long long last_pid = 0;
+    double a = 0.0, b = 0.0, d = 0.0;
+    if (!f) {
+        metric_set(&s->load.metric, CPU_TELEMETRY_UNAVAILABLE,
+                   CPU_TELEMETRY_UNIT_NONE, stamp, path, strerror(errno));
+        return;
+    }
+    if (!fgets(line, sizeof(line), f) ||
+        sscanf(line, "%lf %lf %lf %u/%u %llu",
+               &a, &b, &d, &runnable, &total, &last_pid) != 6 ||
+        !isfinite(a) || !isfinite(b) || !isfinite(d) ||
+        a < 0.0 || b < 0.0 || d < 0.0 || runnable > total) {
+        fclose(f);
+        metric_set(&s->load.metric, CPU_TELEMETRY_ERROR,
+                   CPU_TELEMETRY_UNIT_NONE, stamp, path, "loadavg data malformed or inconsistent");
+        return;
+    }
+    fclose(f);
+    s->load.average_1m = a;
+    s->load.average_5m = b;
+    s->load.average_15m = d;
+    s->load.runnable = runnable;
+    s->load.total_processes = total;
+    s->load.last_pid = (uint64_t)last_pid;
+    metric_set(&s->load.metric, CPU_TELEMETRY_OK,
+               CPU_TELEMETRY_UNIT_NONE, stamp, path, "");
+}
+
 static void read_psi_file(const char *path, cpu_telemetry_psi_t *out, uint64_t stamp) {
     FILE *f=fopen(path,"r"); char line[256], kind[16]; double a,b,c; unsigned long long total;
     if (!f) { metric_set(&out->metric, CPU_TELEMETRY_UNAVAILABLE, CPU_TELEMETRY_UNIT_MICROSECONDS, stamp, path, strerror(errno)); return; }
@@ -448,6 +481,7 @@ int cpu_system_collect(cpu_system_context_t *context,const cpu_system_options_t 
     snapshot->abi_version=CPU_TELEMETRY_ABI_VERSION; snapshot->struct_size=sizeof(*snapshot); snapshot->timestamp_ns=stamp;
     (void)read_cpu_domain(context,snapshot,stamp);
     read_memory_domain(snapshot,stamp);
+    read_load_domain(snapshot,stamp);
     {
         const char *thermal_root = env_path("CPU_READER_THERMAL_PATH", "/sys/class/thermal");
         const char *override = getenv("CPU_READER_CPU_TEMP_PATH");
