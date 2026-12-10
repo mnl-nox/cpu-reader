@@ -138,7 +138,7 @@ Cada fase deve atualizar changelog, arquitetura, guia de validação e este road
 
 ## 8. Estado atual e critério de conclusão do item 1
 
-A primeira implementação de coletores e o teste de fixtures estão em andamento na PR #57. Ainda faltam validação completa de parsers, integração dos frontends, revisão de API/ABI e aprovação de todos os workflows. Portanto, o item 1 não está concluído.
+A implementação dos coletores, fixtures e integração dos frontends está concluída na PR #57. A matriz de release, CI multi-arquitetura e auditoria de distribuições está sendo executada no SHA final da branch. A API permanece beta até a publicação e estabilização formal da ABI; o item 1 só será marcado como entregue após o merge.
 
 O item 1 só será considerado entregue quando todos os domínios definidos na seção 2 estiverem implementados na biblioteca pública, cobertos por fixtures determinísticas e integrados aos frontends suportados; a API legada permanecer compatível; todos os gates de CI passarem; a documentação e o changelog refletirem exatamente o comportamento implementado; e o PR de entrega for mesclado.
 
