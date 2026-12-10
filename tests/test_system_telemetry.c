@@ -93,7 +93,7 @@ int main(void) {
     if (cpu_system_collect(&context,&options,&second) != 0) return 1;
     if (second.cpu_metric.status != CPU_TELEMETRY_OK ||
         second.cpu_metric.value < 69.9 || second.cpu_metric.value > 70.1) {
-        fprintf(stderr, "aggregate CPU delta invalid\\n"); return 1;
+        fprintf(stderr, "aggregate CPU delta invalid: status=%d value=%.3f message=%s\\n", (int)second.cpu_metric.status, second.cpu_metric.value, second.cpu_metric.message); return 1;
     }
     for (i=0;i<second.cpu_count;i++) {
         if(second.cpus[i].id==0) { found_cpu0=1; if(second.cpus[i].usage.status!=CPU_TELEMETRY_OK || second.cpus[i].usage.value<69.9 || second.cpus[i].usage.value>70.1) return 1; }
