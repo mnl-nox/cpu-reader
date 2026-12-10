@@ -98,7 +98,15 @@ int main(void) {
         first.temperature.status != CPU_TELEMETRY_OK ||
         first.temperature.value < 41.9 || first.temperature.value > 42.1 ||
         first.psi_cpu.metric.status != CPU_TELEMETRY_OK) {
-        fprintf(stderr, "first fixture snapshot violated expected baseline or metrics\n"); return 1;
+        fprintf(stderr, "first snapshot: cpu_count=%lu cpu0usage=%d mem=%d/%.2f swap=%d/%.2f load=%d tasks=%u/%u pid=%llu freq0=%d/%.2f freq1=%d err1=%d temp=%d/%.2f psi=%d\\n",
+            (unsigned long)first.cpu_count, first.cpus[0].usage.status,
+            first.memory.metric.status, first.memory.used_percent,
+            first.swap.metric.status, first.swap.used_percent,
+            first.load.metric.status, first.load.runnable_tasks, first.load.total_tasks,
+            (unsigned long long)first.load.last_pid, first.cpus[0].frequency.status,
+            first.cpus[0].frequency.value, first.cpus[1].frequency.status,
+            first.cpus[1].frequency.error_code, first.temperature.status,
+            first.temperature.value, first.psi_cpu.metric.status); return 1;
     }
     snprintf(path,sizeof(path),"%s/stat",dir);
     if (write_text(path,"cpu 150 0 70 880 0 0 0 0 0 0\ncpu0 75 0 35 440 0 0 0 0 0 0\ncpu2 75 0 35 440 0 0 0 0 0 0\n") != 0) return 1;
