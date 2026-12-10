@@ -21,7 +21,7 @@ Leituras locais de métricas, API de diagnóstico com estados explícitos e ferr
 
 ## 1. Visão geral
 
-CPU Reader é uma biblioteca C99 para consultar informações expostas localmente pelo Linux, principalmente por `/proc` e `/sys`. O repositório inclui uma biblioteca estática, um monitor de terminal opcional, uma interface GTK4 opcional e ferramentas de validação.
+CPU Reader é uma biblioteca C99 para consultar informações expostas localmente pelo Linux, principalmente por `/proc` e `/sys`. O repositório inclui uma biblioteca estática, um monitor ncurses básico, um monitor de processos interativo inspirado no htop, uma interface GTK4 opcional e ferramentas de validação.
 
 ### Capacidades implementadas
 
@@ -69,13 +69,22 @@ Os alvos de sanitizers, hardening e portabilidade podem limpar e recompilar os a
 
 ### Monitores opcionais
 
-Monitor de terminal, dependente de ncurses:
+Monitor de CPU básico, dependente de ncurses:
 
 ```sh
 sudo apt install -y libncurses-dev
 make monitor
 ./build/cpu-monitor
 ```
+
+Monitor interativo de processos (estilo htop), também dependente de ncurses:
+
+```sh
+make htop
+./build/cpu-reader-htop
+```
+
+Atalhos do monitor interativo: `↑/↓` seleciona processo, `/` filtra por PID/usuário/nome, `F6` alterna ordenação por CPU/MEM/PID, `F9` solicita encerramento via SIGTERM com confirmação e `F10` ou `q` sai. A coleta é feita sem root; o kernel aplica as permissões normais ao enviar sinais.
 
 Aplicação desktop, dependente de GTK4:
 
