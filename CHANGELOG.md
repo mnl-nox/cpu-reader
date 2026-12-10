@@ -2,8 +2,12 @@
 
 ## [Unreleased]
 
-### Planned / under review
-- Added the initial system telemetry API contract proposal for per-logical-CPU metrics, memory/swap/PSI, network and block I/O. This is design documentation only; no new telemetry API or metric is claimed as implemented.
+### Added
+- Added an experimental, additive C API for per-logical-CPU utilization, CPU/package thermal observation, per-CPU cpufreq when exported, RAM/swap, PSI, per-interface RX/TX counters and rates, and per-block-device read/write counters and rates.
+- Added deterministic procfs fixture tests for sparse logical CPU IDs, CPU deltas, memory/swap, PSI, network and block-device counters.
+
+### Limitations under active development
+- System telemetry API currently uses fixed-capacity caller-owned snapshot/context structures. Frontend integration and full parser edge-case coverage remain in progress; do not treat the new API as stable ABI yet.
 
 ### Added
 - Added a PTY smoke test for the interactive ncurses process monitor.
