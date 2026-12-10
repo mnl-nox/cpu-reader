@@ -59,6 +59,20 @@ int main(void) {
     WRITE("temperature", "42000\n");
 #undef WRITE
     if (cpu_system_context_init(&context) != 0) return 1;
+    {
+        cpu_system_context_t invalid = {0};
+        cpu_system_snapshot_t invalid_snapshot;
+        if (cpu_system_collect(&invalid, NULL, &invalid_snapshot) == 0) {
+            fprintf(stderr, "uninitialized context accepted\\n"); return 1;
+        }
+    }
+    {
+        cpu_system_options_t invalid_options = {2};
+        cpu_system_snapshot_t invalid_snapshot;
+        if (cpu_system_collect(&context, &invalid_options, &invalid_snapshot) == 0) {
+            fprintf(stderr, "invalid options accepted\\n"); return 1;
+        }
+    }
     cpu_system_options_init(&options);
     if (cpu_system_collect(&context, &options, &first) != 0) return 1;
     if (first.cpu_count != 2 || first.cpus[0].usage.status != CPU_TELEMETRY_BASELINE ||
