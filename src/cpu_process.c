@@ -263,8 +263,8 @@ static void resolve_user(uid_t uid, char *destination, size_t size) {
     sanitize_text(destination);
 }
 
-static int read_command(const char *root, cpu_process_entry_t *entry,
-                        int read_command_line) {
+static int read_command(const char *root, pid_t command_pid,
+                        cpu_process_entry_t *entry, int read_command_line) {
     char path[PATH_MAX];
     FILE *file;
     size_t used = 0, i;
@@ -273,7 +273,7 @@ static int read_command(const char *root, cpu_process_entry_t *entry,
         snprintf(entry->command, sizeof(entry->command), "%s", entry->name);
         return 0;
     }
-    if (snprintf(path, sizeof(path), "%s/%ld/cmdline", root, (long)entry->pid) >=
+    if (snprintf(path, sizeof(path), "%s/%ld/cmdline", root, (long)command_pid) >=
         (int)sizeof(path)) return -1;
     file = fopen(path, "rb");
     if (!file) {
