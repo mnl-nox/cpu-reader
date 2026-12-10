@@ -53,7 +53,131 @@ jobs:
         run: |
           set -euo pipefail
 
-          if git tag --points-at "$TARGET_SHA" | grep -Eq '^v[0-9]'; then
+          if git tag --points-at "$TARGET_SHA" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+
+            echo "A version tag already points at $TARGET_SHA."
+            exit 0
+          fi
+
+          latest_tag="$(git tag --list | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+
+          if [ -n "$latest_tag" ]; then
+            commit_range="$latest_tag..$TARGET_SHA"
+          else
+            commit_range="$TARGET_SHA"
+          fi
+
+          subjects="$(git log --format=%s "$commit_range")"
+          if printf '%s\n' "$subjects" | grep -Eiq '^[[:space:]]*feat([(:[:space:]-]|$)'; then
+            bump="minor"
+          elif printf '%s\n' "$subjects" | grep -Eiq '^[[:space:]]*(refactor|fix|bugfix)([(:[:space:]-]|$)'; then
+            bump="patch"
+          else
+            echo "No versionable commit found."
+            exit 0
+          fi
+
+          if [ -n "$latest_tag" ]; then
+            version="$(printf '%s' "$latest_tag" | sed 's/^v//')"
+          else
+            version="0.0.0"
+          fi
+          IFS='.' read -r major minor patch <<< "$version"
+          case "$bump" in
+            minor)
+              minor=$((minor + 1))
+              patch=0
+              ;;
+            patch)
+              patch=$((patch + 1))
+              ;;
+          esac
+
+          printf -v new_tag 'v%d.%d.%d' "$major" "$minor" "$patch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$new_tag" -m "Release $new_tag" "$TARGET_SHA"
+          git push origin "$new_tag"
+; then
+            echo "A version tag already points at $TARGET_SHA."
+            exit 0
+          fi
+
+          latest_tag="$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1)"
+          if [ -n "$latest_tag" ]; then
+            commit_range="$latest_tag..$TARGET_SHA"
+          else
+            commit_range="$TARGET_SHA"
+          fi
+
+          subjects="$(git log --format=%s "$commit_range")"
+          if printf '%s\n' "$subjects" | grep -Eiq '^[[:space:]]*feat([(:[:space:]-]|$)'; then
+            bump="minor"
+          elif printf '%s\n' "$subjects" | grep -Eiq '^[[:space:]]*(refactor|fix|bugfix)([(:[:space:]-]|$)'; then
+            bump="patch"
+          else
+            echo "No versionable commit found."
+            exit 0
+          fi
+
+          if [ -n "$latest_tag" ]; then
+            version="$(printf '%s' "$latest_tag" | sed 's/^v//')"
+          else
+            version="0.0.0"
+          fi
+          IFS='.' read -r major minor patch <<< "$version"
+          case "$bump" in
+            minor)
+              minor=$((minor + 1))
+              patch=0
+              ;;
+            patch)
+              patch=$((patch + 1))
+              ;;
+          esac
+
+          printf -v new_tag 'v%d.%d.%d' "$major" "$minor" "$patch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$new_tag" -m "Release $new_tag" "$TARGET_SHA"
+          git push origin "$new_tag"
+ | sort -V | tail -n 1 || true)"
+          if [ -n "$latest_tag" ]; then
+            commit_range="$latest_tag..$TARGET_SHA"
+          else
+            commit_range="$TARGET_SHA"
+          fi
+
+          subjects="$(git log --format=%s "$commit_range")"
+          if printf '%s\n' "$subjects" | grep -Eiq '^[[:space:]]*feat([(:[:space:]-]|$)'; then
+            bump="minor"
+          elif printf '%s\n' "$subjects" | grep -Eiq '^[[:space:]]*(refactor|fix|bugfix)([(:[:space:]-]|$)'; then
+            bump="patch"
+          else
+            echo "No versionable commit found."
+            exit 0
+          fi
+
+          if [ -n "$latest_tag" ]; then
+            version="$(printf '%s' "$latest_tag" | sed 's/^v//')"
+          else
+            version="0.0.0"
+          fi
+          IFS='.' read -r major minor patch <<< "$version"
+          case "$bump" in
+            minor)
+              minor=$((minor + 1))
+              patch=0
+              ;;
+            patch)
+              patch=$((patch + 1))
+              ;;
+          esac
+
+          printf -v new_tag 'v%d.%d.%d' "$major" "$minor" "$patch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$new_tag" -m "Release $new_tag" "$TARGET_SHA"
+          git push origin "$new_tag"
+; then
             echo "A version tag already points at $TARGET_SHA."
             exit 0
           fi
