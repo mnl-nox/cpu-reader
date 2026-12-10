@@ -105,7 +105,7 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
         int n = 0;
         size_t i;
         if (strncmp(line, "cpu ", 4) == 0) {
-            char *q = line + 4, *qend;
+            const char *q = line + 4; char *qend;
             uint64_t av[8] = {0}, at = 0, ai = 0;
             int j;
             for (j = 0; j < 8; ++j) {
@@ -400,7 +400,7 @@ static void read_network_domain(const cpu_system_context_t *ctx,
     }
     while (fgets(line, sizeof(line), f)) {
         char *colon = strchr(line, ':');
-        char name[CPU_TELEMETRY_NAME_MAX], *save = NULL, *token;
+        char name[CPU_TELEMETRY_NAME_MAX], *save = NULL; const char *token;
         uint64_t counters[16];
         size_t n = 0;
         uint64_t previous_rx, previous_tx;
@@ -463,7 +463,7 @@ static void read_block_domain(const cpu_system_context_t *ctx,
     }
     while (fgets(line, sizeof(line), f)) {
         unsigned int major, minor;
-        char name[CPU_TELEMETRY_NAME_MAX], *save = NULL, *token, *cursor;
+        char name[CPU_TELEMETRY_NAME_MAX], *save = NULL, *cursor; const char *token;
         uint64_t values[16];
         size_t n = 0;
         int consumed = 0;
