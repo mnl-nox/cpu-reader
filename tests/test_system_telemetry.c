@@ -163,6 +163,14 @@ int main(void) {
         first.network_count != 1 || first.network[0].metric.status != CPU_TELEMETRY_BASELINE ||
         first.block_count != 1 || first.blocks[0].metric.status != CPU_TELEMETRY_BASELINE) return 1;
 
+    snprintf(path,sizeof(path),"%s/meminfo",dir);
+    if (write_text(path,"MemTotal: 1000 kB\nMemFree: 300 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n") != 0) return 1;
+    if (cpu_system_collect(&context,&options,&second) != 0 ||
+        second.memory.metric.status != CPU_TELEMETRY_PARTIAL ||
+        second.memory.used_percent < 69.9 || second.memory.used_percent > 70.1) {
+        fprintf(stderr,"MemFree fallback was not marked partial\\n"); return 1;
+    }
+
     /* Malformed optional PSI and incoherent memory are isolated per domain. */
     snprintf(path,sizeof(path),"%s/psi-cpu",dir);
     if (write_text(path,"some avg10=bad avg60=0 avg300=0 total=1\n") != 0) return 1;
