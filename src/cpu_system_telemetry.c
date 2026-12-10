@@ -116,7 +116,7 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
         }
         if (strncmp(line, "cpu", 3) != 0 || !isdigit((unsigned char)line[3])) continue;
         errno = 0;
-        id = (unsigned int)strtoul(line + 3, &end, 10);
+        unsigned long parsed_id = strtoul(line + 3, &end, 10);\n        if (parsed_id > UINT_MAX) { malformed = 1; continue; }\n        id = (unsigned int)parsed_id;
         if (errno || end == line + 3 || (*end != ' ' && *end != '\t')) { malformed = 1; continue; }
         while (*end == ' ' || *end == '\t') ++end;
         p = end;
@@ -124,7 +124,7 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
             char *next;
             unsigned long long value;
             errno = 0;
-            value = strtoull(p, &next, 10);
+            if (*p == '-' || *p == '+') { malformed = 1; break; }\n            value = strtoull(p, &next, 10);
             if (errno || next == p || (*next && !isspace((unsigned char)*next))) { malformed = 1; break; }
             v[n++] = (uint64_t)value;
             p = next;
@@ -310,10 +310,10 @@ static void save_context(cpu_system_context_t *ctx,const cpu_system_snapshot_t *
     size_t i; FILE *f;
     ctx->timestamp_ns=stamp; ctx->include_loopback=include_loopback;
     f=fopen(env_path("CPU_READER_PROC_STAT_PATH","/proc/stat"),"r");
-    if(f){char line[1024];ctx->cpu_count=0;while(fgets(line,sizeof(line),f)){unsigned int id;unsigned long long v[8];char *p=line+3,*end;int j;
+    if(f){char line[1024];ctx->cpu_count=0;while(fgets(line,sizeof(line),f)){unsigned int id;unsigned long long v[8]={0};char *p=line+3,*end;int j;
       if(strncmp(line,"cpu",3)||!isdigit((unsigned char)line[3]))continue;
-      id=(unsigned int)strtoul(line+3,&end,10);p=end;
-      for(j=0;j<8;j++){while(*p==' '||*p=='\t')p++;errno=0;v[j]=strtoull(p,&end,10);if(errno||end==p)break;p=end;}
+      unsigned long parsed_id=strtoul(line+3,&end,10);if(parsed_id>UINT_MAX)continue;id=(unsigned int)parsed_id;p=end;
+      for(j=0;j<8;j++){while(*p==' '||*p=='\t')p++;errno=0;v[j]=strtoull(p,&end,10);if(errno||end==p||*p=='-'||*p=='+')break;p=end;}
       if(j<4||ctx->cpu_count>=CPU_TELEMETRY_MAX_CPUS)continue;
       uint64_t total=0,idle=v[3]+(j>4?v[4]:0);for(j=0;j<8;j++){if(add_u64(total,v[j],&total)!=0)break;}
       if(j<8)continue;ctx->cpus[ctx->cpu_count].id=id;ctx->cpus[ctx->cpu_count].total=total;ctx->cpus[ctx->cpu_count].idle=idle;ctx->cpu_count++;
