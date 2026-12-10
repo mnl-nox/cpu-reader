@@ -61,7 +61,7 @@ int main(void) {
     WRITE("temperature", "42000\n");
 #undef WRITE
     {
-        char root[512], cpu_dir[512], cpufreq_dir[512], freq_path[512];
+        char root[256], cpu_dir[512], cpufreq_dir[1024], freq_path[2048];
         snprintf(root,sizeof(root),"%s/cpufreq-root",dir);
         if (mkdir(root,0700) != 0) return 1;
         snprintf(cpu_dir,sizeof(cpu_dir),"%s/cpu0",root);
