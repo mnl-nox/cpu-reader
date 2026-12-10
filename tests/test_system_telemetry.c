@@ -3,7 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+#include <sys/stat.h>
+#include <unistd>
 
 static int write_text(const char *path, const char *text) {
     FILE *f = fopen(path, "w");
@@ -18,6 +19,7 @@ static int set_fixture_env(const char *dir) {
     char path[512];
 #define SET_PATH(var, file) do { snprintf(path,sizeof(path),"%s/%s",dir,file); if(setenv(var,path,1)!=0)return -1; } while(0)
     SET_PATH("CPU_READER_PROC_STAT_PATH","stat");
+    SET_PATH("CPU_READER_CPUFREQ_ROOT_PATH","cpufreq-root");
     SET_PATH("CPU_READER_MEMINFO_PATH","meminfo");
     SET_PATH("CPU_READER_LOADAVG_PATH","loadavg");
     SET_PATH("CPU_READER_NET_DEV_PATH","netdev");
@@ -31,7 +33,7 @@ static int set_fixture_env(const char *dir) {
 }
 
 static void clear_fixture_env(void) {
-    unsetenv("CPU_READER_PROC_STAT_PATH"); unsetenv("CPU_READER_MEMINFO_PATH");
+    unsetenv("CPU_READER_PROC_STAT_PATH"); unsetenv("CPU_READER_CPUFREQ_ROOT_PATH"); unsetenv("CPU_READER_MEMINFO_PATH");
     unsetenv("CPU_READER_LOADAVG_PATH"); unsetenv("CPU_READER_NET_DEV_PATH"); unsetenv("CPU_READER_DISKSTATS_PATH");
     unsetenv("CPU_READER_PSI_CPU_PATH"); unsetenv("CPU_READER_PSI_MEMORY_PATH");
     unsetenv("CPU_READER_PSI_IO_PATH"); unsetenv("CPU_READER_CPU_TEMP_PATH");
@@ -79,7 +81,7 @@ int main(void) {
         first.memory.used_percent < 59.9 || first.memory.used_percent > 60.1 ||
         first.swap.used_percent < 39.9 || first.swap.used_percent > 40.1 ||
         first.load.metric.status != CPU_TELEMETRY_OK || first.load.runnable_tasks != 3 || first.load.total_tasks != 120 || first.load.last_pid != 4567 ||
-        first.temperature.status != CPU_TELEMETRY_OK ||
+        first.cpus[0].frequency.status != CPU_TELEMETRY_OK || first.cpus[0].frequency.value < 2499.9 || first.cpus[0].frequency.value > 2500.1 ||\n        first.cpus[1].frequency.status != CPU_TELEMETRY_UNAVAILABLE ||\n        first.temperature.status != CPU_TELEMETRY_OK ||
         first.temperature.value < 41.9 || first.temperature.value > 42.1 ||
         first.psi_cpu.metric.status != CPU_TELEMETRY_OK) {
         fprintf(stderr, "first fixture snapshot violated expected baseline or metrics\n"); return 1;
@@ -188,6 +190,13 @@ int main(void) {
     {
         const char *files[]={"stat","meminfo","loadavg","netdev","diskstats","psi-cpu","psi-memory","psi-io","temperature"};
         for(i=0;i<sizeof(files)/sizeof(files[0]);i++){snprintf(path,sizeof(path),"%s/%s",dir,files[i]);unlink(path);}
+    }
+    {
+        char path2[512];
+        snprintf(path2,sizeof(path2),"%s/cpufreq-root/cpu0/cpufreq/scaling_cur_freq",dir); unlink(path2);
+        snprintf(path2,sizeof(path2),"%s/cpufreq-root/cpu0/cpufreq",dir); rmdir(path2);
+        snprintf(path2,sizeof(path2),"%s/cpufreq-root/cpu0",dir); rmdir(path2);
+        snprintf(path2,sizeof(path2),"%s/cpufreq-root",dir); rmdir(path2);
     }
     rmdir(dir);
     puts("system telemetry fixture tests passed");
