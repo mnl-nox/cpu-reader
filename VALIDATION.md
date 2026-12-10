@@ -18,6 +18,9 @@ make clean
 make test
 make htop
 python3 tests/test_htop_smoke.py
+make clean
+make htop CFLAGS="-std=c99 -Wall -Wextra -Wpedantic -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+ASAN_OPTIONS=detect_leaks=1 python3 tests/test_htop_smoke.py
 make test-sanitize
 make test-security
 make test-portable
