@@ -9,6 +9,7 @@ extern "C" {
 #endif
 
 #define CPU_TELEMETRY_ABI_VERSION 1U
+#define CPU_TELEMETRY_CONTEXT_MAGIC 0x43505552U
 #define CPU_TELEMETRY_MAX_CPUS 256U
 #define CPU_TELEMETRY_MAX_INTERFACES 128U
 #define CPU_TELEMETRY_MAX_BLOCK_DEVICES 128U
@@ -112,6 +113,7 @@ typedef struct {
 } cpu_system_snapshot_t;
 
 typedef struct {
+    uint32_t magic;
     uint64_t timestamp_ns;
     uint64_t aggregate_total;
     uint64_t aggregate_idle;
