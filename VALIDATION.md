@@ -6,7 +6,7 @@ A validação combina testes funcionais, portabilidade, sanitizers, análise est
 
 ~~~sh
 sudo apt update
-sudo apt install -y git build-essential gcc clang make cppcheck pkg-config libncurses-dev libgtk-4-dev dpkg-dev desktop-file-utils xvfb
+sudo apt install -y git build-essential gcc clang make cppcheck pkg-config libncurses-dev libgtk-4-dev dpkg-dev desktop-file-utils xvfb python3
 ~~~
 
 ## Fluxo de validação local
@@ -16,6 +16,8 @@ git clone https://github.com/mnl-nox/cpu-reader.git
 cd cpu-reader
 make clean
 make test
+make htop
+python3 tests/test_htop_smoke.py
 make test-sanitize
 make test-security
 make test-portable
@@ -25,6 +27,15 @@ make telemetry
 ~~~
 
 Alguns alvos executam limpeza automática; não os execute em paralelo no mesmo diretório de trabalho.
+
+## Monitor interativo ncurses
+
+~~~sh
+make htop
+python3 tests/test_htop_smoke.py
+~~~
+
+O smoke test cria um pseudo-terminal, confirma que o monitor renderiza o cabeçalho e envia a tecla de saída. Ele valida inicialização e encerramento, não a correção de todas as métricas nem o fluxo manual de teclas. Testes de parser com fixtures de procfs ainda são necessários.
 
 ## Frontend GTK4 e pacote Debian
 
@@ -54,10 +65,12 @@ O teste de UI deve ser executado em ambiente com servidor gráfico ou Xvfb. A in
 - <code>physical_cores == 0</code> indica topologia física desconhecida/indisponível, não ausência de núcleos.
 - Falhas em testes funcionais, sanitizers, hardening ou análise estática bloqueiam uma release.
 - O pacote declara as dependências necessárias, instala sem erro e executa os smoke tests CLI e GUI.
+- O monitor ncurses compila com GCC/Clang e conclui o teste PTY sem falha.
+- A saída de nomes/argumentos de processos é sanitizada contra caracteres de controle antes de chegar ao terminal.
 
 ## CI e release
 
-O workflow CI valida compilação e testes em mais de uma arquitetura, além do frontend GTK4 e do pacote quando o runner fornece as dependências necessárias. A execução sob QEMU é validação por emulação, não um teste em hardware nativo.
+O workflow CI valida compilação e testes em mais de uma arquitetura, compila o monitor ncurses, executa o smoke test PTY, além do frontend GTK4 e do pacote quando o runner fornece as dependências necessárias. A execução sob QEMU é validação por emulação, não um teste em hardware nativo.
 
 O artefato temporário de Actions não é uma release. Para publicar uma versão, siga [RELEASING.md](RELEASING.md) e confirme que o CI correspondente passou antes de criar uma tag.
 
