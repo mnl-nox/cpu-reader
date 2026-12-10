@@ -163,6 +163,7 @@ The library distinguishes valid values, baseline, unavailable metrics and errors
 - [Open Source engineering comparison](doc/engineering-reference.md)
 - [System telemetry roadmap](doc/system-telemetry-roadmap.md)
 - [System telemetry C API](wiki/System-Telemetry-API.md)
+- [Process inventory C API](wiki/Process-API.md)
 - [System telemetry API design](doc/telemetry-api-design.md) (contracts, units and implementation decisions)
 - [Functional requirements](doc/requerimentos.md)
 - [Non-functional requirements](doc/requisitos-nao-funcionais.md)
