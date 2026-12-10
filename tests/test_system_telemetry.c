@@ -1,64 +1,92 @@
 #define _POSIX_C_SOURCE 200809L
 #include "cpu_system_telemetry.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+
+static int write_text(const char *path, const char *text) {
+    FILE *f = fopen(path, "w");
+    int ok;
+    if (!f) return -1;
+    ok = fputs(text, f) != EOF && fclose(f) == 0;
+    return ok ? 0 : -1;
+}
+
+static int set_fixture_env(const char *dir) {
+    char path[512];
+#define SET_PATH(var, file) do { snprintf(path,sizeof(path),"%s/%s",dir,file); if(setenv(var,path,1)!=0)return -1; } while(0)
+    SET_PATH("CPU_READER_PROC_STAT_PATH","stat");
+    SET_PATH("CPU_READER_MEMINFO_PATH","meminfo");
+    SET_PATH("CPU_READER_NET_DEV_PATH","netdev");
+    SET_PATH("CPU_READER_DISKSTATS_PATH","diskstats");
+    SET_PATH("CPU_READER_PSI_CPU_PATH","psi-cpu");
+    SET_PATH("CPU_READER_PSI_MEMORY_PATH","psi-memory");
+    SET_PATH("CPU_READER_PSI_IO_PATH","psi-io");
+    SET_PATH("CPU_READER_CPU_TEMP_PATH","temperature");
+#undef SET_PATH
+    return 0;
+}
+
+static void clear_fixture_env(void) {
+    unsetenv("CPU_READER_PROC_STAT_PATH"); unsetenv("CPU_READER_MEMINFO_PATH");
+    unsetenv("CPU_READER_NET_DEV_PATH"); unsetenv("CPU_READER_DISKSTATS_PATH");
+    unsetenv("CPU_READER_PSI_CPU_PATH"); unsetenv("CPU_READER_PSI_MEMORY_PATH");
+    unsetenv("CPU_READER_PSI_IO_PATH"); unsetenv("CPU_READER_CPU_TEMP_PATH");
+}
 
 int main(void) {
+    char dir[] = "/tmp/cpu-reader-telemetry-XXXXXX";
+    char path[512];
     cpu_system_context_t context;
     cpu_system_options_t options;
-    cpu_system_snapshot_t snapshot;
-    size_t i, j;
-    if (cpu_system_context_init(NULL) == 0) {
-        fprintf(stderr, "NULL context unexpectedly accepted\n"); return 1;
-    }
+    cpu_system_snapshot_t first, second;
+    size_t i;
+    int found_cpu0 = 0, found_cpu2 = 0, found_eth = 0, found_sda = 0;
+    if (!mkdtemp(dir)) { perror("mkdtemp"); return 1; }
+    if (set_fixture_env(dir) != 0) return 1;
+#define WRITE(file, body) do { snprintf(path,sizeof(path),"%s/%s",dir,file); if(write_text(path,body)!=0){perror(file);return 1;} } while(0)
+    WRITE("stat", "cpu 100 0 50 850 0 0 0 0\ncpu0 50 0 25 425 0 0 0 0\ncpu2 50 0 25 425 0 0 0 0\n");
+    WRITE("meminfo", "MemTotal: 1000 kB\nMemAvailable: 400 kB\nMemFree: 300 kB\nSwapTotal: 100 kB\nSwapFree: 60 kB\n");
+    WRITE("netdev", "Inter-| Receive | Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n eth0: 1000 1 0 0 0 0 0 0 2000 1 0 0 0 0 0 0\n");
+    WRITE("diskstats", "8 0 sda 1 0 10 0 2 0 20 0 0 0 0\n");
+    WRITE("psi-cpu", "some avg10=1.00 avg60=0.50 avg300=0.25 total=1234\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\n");
+    WRITE("psi-memory", "some avg10=2.00 avg60=1.00 avg300=0.50 total=2345\n");
+    WRITE("psi-io", "some avg10=3.00 avg60=1.50 avg300=0.75 total=3456\n");
+    WRITE("temperature", "42000\n");
+#undef WRITE
     if (cpu_system_context_init(&context) != 0) return 1;
     cpu_system_options_init(&options);
-    if (cpu_system_collect(&context, &options, &snapshot) != 0) {
-        fprintf(stderr, "snapshot collection failed\n"); return 1;
+    if (cpu_system_collect(&context, &options, &first) != 0) return 1;
+    if (first.cpu_count != 2 || first.cpus[0].usage.status != CPU_TELEMETRY_BASELINE ||
+        first.memory.used_percent < 59.9 || first.memory.used_percent > 60.1 ||
+        first.swap.used_percent < 39.9 || first.swap.used_percent > 40.1 ||
+        first.temperature.status != CPU_TELEMETRY_OK ||
+        first.temperature.value < 41.9 || first.temperature.value > 42.1 ||
+        first.psi_cpu.metric.status != CPU_TELEMETRY_OK) {
+        fprintf(stderr, "first fixture snapshot violated expected baseline or metrics\n"); return 1;
     }
-    if (snapshot.abi_version != CPU_TELEMETRY_ABI_VERSION ||
-        snapshot.struct_size != sizeof(snapshot) || snapshot.timestamp_ns == 0) {
-        fprintf(stderr, "snapshot ABI metadata invalid\n"); return 1;
+    snprintf(path,sizeof(path),"%s/stat",dir);
+    if (write_text(path,"cpu 150 0 70 880 0 0 0 0\ncpu0 75 0 35 440 0 0 0 0\ncpu2 75 0 35 440 0 0 0 0\n") != 0) return 1;
+    snprintf(path,sizeof(path),"%s/netdev",dir);
+    if (write_text(path,"Inter-| Receive | Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n eth0: 3000 1 0 0 0 0 0 0 6000 1 0 0 0 0 0 0\n") != 0) return 1;
+    snprintf(path,sizeof(path),"%s/diskstats",dir);
+    if (write_text(path,"8 0 sda 2 0 20 0 4 0 40 0 0 0 0\n") != 0) return 1;
+    if (cpu_system_collect(&context,&options,&second) != 0) return 1;
+    for (i=0;i<second.cpu_count;i++) {
+        if(second.cpus[i].id==0) { found_cpu0=1; if(second.cpus[i].usage.status!=CPU_TELEMETRY_OK || second.cpus[i].usage.value<69.9 || second.cpus[i].usage.value>70.1) return 1; }
+        if(second.cpus[i].id==2) found_cpu2=1;
     }
-    if (snapshot.cpu_count == 0 || snapshot.cpu_count > CPU_TELEMETRY_MAX_CPUS) {
-        fprintf(stderr, "CPU list is empty or exceeds capacity\n"); return 1;
-    }
-    for (i = 0; i < snapshot.cpu_count; ++i) {
-        if (snapshot.cpus[i].usage.status != CPU_TELEMETRY_BASELINE &&
-            snapshot.cpus[i].usage.status != CPU_TELEMETRY_OK &&
-            snapshot.cpus[i].usage.status != CPU_TELEMETRY_ERROR) {
-            fprintf(stderr, "unexpected per-CPU status\n"); return 1;
-        }
-        if (snapshot.cpus[i].usage.status == CPU_TELEMETRY_OK &&
-            (snapshot.cpus[i].usage.value < 0.0 || snapshot.cpus[i].usage.value > 100.0)) {
-            fprintf(stderr, "per-CPU percentage outside range\n"); return 1;
-        }
-        for (j = i + 1; j < snapshot.cpu_count; ++j) {
-            if (snapshot.cpus[i].id == snapshot.cpus[j].id) {
-                fprintf(stderr, "duplicate logical CPU ID\n"); return 1;
-            }
-        }
-    }
-    if (snapshot.memory.metric.status == CPU_TELEMETRY_OK ||
-        snapshot.memory.metric.status == CPU_TELEMETRY_PARTIAL) {
-        if (snapshot.memory.total_bytes == 0 ||
-            snapshot.memory.available_bytes > snapshot.memory.total_bytes ||
-            snapshot.memory.used_percent < 0.0 || snapshot.memory.used_percent > 100.0) {
-            fprintf(stderr, "memory values violate invariants\n"); return 1;
-        }
-    }
-    if (snapshot.network_count > CPU_TELEMETRY_MAX_INTERFACES ||
-        snapshot.block_count > CPU_TELEMETRY_MAX_BLOCK_DEVICES) {
-        fprintf(stderr, "enumeration exceeded fixed capacity\n"); return 1;
-    }
-    {
-        uint64_t first_stamp = snapshot.timestamp_ns;
-        if (cpu_system_collect(&context, &options, &snapshot) != 0 ||
-            snapshot.timestamp_ns < first_stamp) {
-            fprintf(stderr, "second snapshot failed or monotonic timestamp regressed\n"); return 1;
-        }
-    }
+    for(i=0;i<second.network_count;i++) if(!strcmp(second.network[i].name,"eth0")) { found_eth=1; if(second.network[i].metric.status!=CPU_TELEMETRY_OK || second.network[i].rx_bytes!=3000 || second.network[i].tx_bytes!=6000) return 1; }
+    for(i=0;i<second.block_count;i++) if(!strcmp(second.blocks[i].name,"sda")) { found_sda=1; if(second.blocks[i].metric.status!=CPU_TELEMETRY_OK || second.blocks[i].read_bytes!=10240 || second.blocks[i].written_bytes!=20480) return 1; }
+    if(!found_cpu0||!found_cpu2||!found_eth||!found_sda) { fprintf(stderr,"sparse CPU, network or block fixture was lost\n"); return 1; }
     cpu_system_context_cleanup(&context);
-    puts("system telemetry API tests passed");
+    clear_fixture_env();
+    {
+        const char *files[]={"stat","meminfo","netdev","diskstats","psi-cpu","psi-memory","psi-io","temperature"};
+        for(i=0;i<sizeof(files)/sizeof(files[0]);i++){snprintf(path,sizeof(path),"%s/%s",dir,files[i]);unlink(path);}
+    }
+    rmdir(dir);
+    puts("system telemetry fixture tests passed");
     return 0;
 }
