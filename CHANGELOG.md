@@ -8,7 +8,7 @@
 - Integrated the telemetry API into the ncurses process monitor and GTK4 dashboard for CPU, memory, swap, temperature, PSI, network and block I/O.
 
 ### Limitations under active development
-- System telemetry API currently uses fixed-capacity caller-owned snapshot/context structures. Frontend integration and full parser edge-case coverage remain in progress; do not treat the new API as stable ABI yet.
+- System telemetry API currently uses fixed-capacity caller-owned snapshot/context structures. The API and structures remain beta and are not a stable ABI yet; fixed-capacity arrays and caller-owned context layouts may be revised before 1.0.
 
 ### Added
 - Added a PTY smoke test for the interactive ncurses process monitor.
