@@ -225,6 +225,20 @@ int main(void) {
         error.code != EINVAL) return 1;
 
     cpu_process_context_destroy(context);
+    snprintf(path, sizeof(path), "%s/100/task/100/stat", root); unlink(path);
+    snprintf(path, sizeof(path), "%s/100/task/100/status", root); unlink(path);
+    snprintf(path, sizeof(path), "%s/100/task/102/stat", root); unlink(path);
+    snprintf(path, sizeof(path), "%s/100/task/102/status", root); unlink(path);
+    snprintf(path, sizeof(path), "%s/100/task/103/stat", root); unlink(path);
+    snprintf(path, sizeof(path), "%s/100/task/103/status", root); unlink(path);
+    snprintf(path, sizeof(path), "%s/100/task/100", root); rmdir(path);
+    snprintf(path, sizeof(path), "%s/100/task/102", root); rmdir(path);
+    snprintf(path, sizeof(path), "%s/100/task/103", root); rmdir(path);
+    snprintf(path, sizeof(path), "%s/100/task", root); rmdir(path);
+    snprintf(path, sizeof(path), "%s/101/task/101/stat", root); unlink(path);
+    snprintf(path, sizeof(path), "%s/101/task/101/status", root); unlink(path);
+    snprintf(path, sizeof(path), "%s/101/task/101", root); rmdir(path);
+    snprintf(path, sizeof(path), "%s/101/task", root); rmdir(path);
     snprintf(path, sizeof(path), "%s/100/stat", root); unlink(path);
     snprintf(path, sizeof(path), "%s/100/status", root); unlink(path);
     snprintf(path, sizeof(path), "%s/100/cmdline", root); unlink(path);
