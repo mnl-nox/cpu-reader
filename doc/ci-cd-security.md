@@ -100,3 +100,22 @@ A proteção de branch, exigência de reviews, bloqueio de force-push, exigênci
 ## Estado
 
 Este documento define critérios de engenharia. A evidência de conformidade deve ser obtida dos arquivos de workflow, configurações de repositório e logs reais de cada execução. Não declarar uma configuração como habilitada sem leitura/verificação da configuração correspondente.
+
+
+## Auditoria do repositório — 2026-12-10
+
+A consulta de metadados da branch main retornou protected=false e protection.enabled=false. A consulta de rulesets do repositório retornou uma lista vazia. Portanto, **não há proteção de branch ou ruleset ativo impondo os checks antes do merge** neste snapshot.
+
+Os workflows executam e registram resultados, mas o GitHub não os exige como condição de integração enquanto essa proteção não for habilitada. O endpoint de administração de branch protection não estava disponível para alteração pela integração conectada; nenhuma configuração administrativa foi modificada.
+
+### Ação administrativa pendente
+
+Em Settings → Rules → Rulesets, criar um ruleset ativo para main com:
+- exigir pull request antes do merge;
+- exigir pelo menos uma aprovação independente, se houver revisores disponíveis;
+- exigir os checks de GCC, Clang, ARM64, ARMv7/QEMU, Cppcheck, sanitizers/hardening, GTK4 Debian package e auditoria Ubuntu/Fedora/Alpine;
+- exigir resolução de conversas;
+- bloquear force-push e exclusão da branch;
+- restringir bypass administrativo ao mínimo necessário.
+
+Não exigir o check do Pages em todos os PRs, pois o workflow de publicação só é acionado quando arquivos do site ou do próprio workflow Pages mudam.
