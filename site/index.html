@@ -58,7 +58,7 @@
 
     <section class="status-note wrap" aria-label="Estado do projeto">
       <strong>Beta em evolução.</strong>
-      <span>O núcleo implementado concentra-se em CPU. Memória avançada, PSI, rede, armazenamento e API pública de processos continuam no roadmap. Recursos planejados não são apresentados como implementados.</span>
+      <span>A API beta já coleta CPU por processador lógico, RAM, swap, PSI, load average, rede e I/O de bloco. Os coletores e frontends estão em validação; árvore de processos, threads e controles avançados continuam no roadmap. Recursos planejados não são apresentados como implementados.</span>
     </section>
 
     <section class="section wrap" id="recursos" aria-labelledby="features-title">
@@ -68,17 +68,17 @@
         <article>
           <span class="number">01</span>
           <h3>Biblioteca C99</h3>
-          <p>API estática para informações de CPU, amostragem de uso e relatórios de diagnóstico. O núcleo não depende de ncurses nem GTK4.</p>
+          <p>API estática C99 com snapshots de CPU lógica, RAM/swap, PSI, load average, rede e I/O de bloco, além de relatórios de diagnóstico. O núcleo não depende de ncurses nem GTK4.</p>
         </article>
         <article>
           <span class="number">02</span>
           <h3>Monitor de terminal</h3>
-          <p>Monitor básico de CPU e frontend experimental de processos, com filtro, ordenação e encerramento confirmado por SIGTERM.</p>
+          <p>Monitor ncurses com CPU por núcleo, RAM/swap, PSI, load average, rede e I/O, além de tabela experimental de processos com filtro, ordenação e SIGTERM confirmado.</p>
         </article>
         <article>
           <span class="number">03</span>
           <h3>Dashboard GTK4</h3>
-          <p>Interface desktop opcional. As dependências gráficas permanecem fora da biblioteca central.</p>
+          <p>Dashboard desktop que consome os mesmos snapshots públicos de telemetria. As dependências gráficas permanecem fora da biblioteca central.</p>
         </article>
         <article>
           <span class="number">04</span>
@@ -109,7 +109,7 @@ make htop
 ./build/cpu-reader-htop</code></pre>
           </article>
         </div>
-        <p class="small-note">O monitor de processos é experimental e não oferece paridade completa com htop. Consulte as limitações e os critérios de validação na documentação.</p>
+        <p class="small-note">O monitor de processos ainda não oferece paridade completa com htop. Árvore, threads e controles avançados de processo fazem parte da etapa seguinte.</p>
       </div>
     </section>
 
@@ -122,7 +122,8 @@ make htop
         <a href="https://github.com/mnl-nox/cpu-reader/blob/main/doc/engineering-reference.md"><span>03</span><div><strong>Referências Open Source</strong><small>htop, Glances, procps-ng e interfaces Linux</small></div><b>↗</b></a>
         <a href="https://github.com/mnl-nox/cpu-reader/blob/main/doc/ci-cd-security.md"><span>04</span><div><strong>Segurança CI/CD</strong><small>Threat model, permissões e gates de integração</small></div><b>↗</b></a>
         <a href="https://github.com/mnl-nox/cpu-reader/blob/main/doc/system-telemetry-roadmap.md"><span>05</span><div><strong>Roadmap de telemetria</strong><small>Iterações, critérios de aceite e dívida técnica</small></div><b>↗</b></a>
-        <a href="https://github.com/mnl-nox/cpu-reader/blob/main/VALIDATION.md"><span>06</span><div><strong>Validação</strong><small>Comandos, logs e evidências reproduzíveis</small></div><b>↗</b></a>
+        <a href="https://github.com/mnl-nox/cpu-reader/blob/main/wiki/System-Telemetry-API.md"><span>06</span><div><strong>API de telemetria</strong><small>Snapshots, unidades, estados e ownership</small></div><b>↗</b></a>
+        <a href="https://github.com/mnl-nox/cpu-reader/blob/main/VALIDATION.md"><span>07</span><div><strong>Validação</strong><small>Comandos, logs e evidências reproduzíveis</small></div><b>↗</b></a>
       </div>
     </section>
 
