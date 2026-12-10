@@ -132,8 +132,9 @@ int main(void) {
     if (write_text(path,"MemTotal: 18446744073709551615 kB\nMemAvailable: 1 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n") != 0) return 1;
     if (cpu_system_collect(&context,&options,&second) != 0) return 1;
     if (second.memory.metric.status != CPU_TELEMETRY_ERROR ||
-        second.psi_cpu.metric.status != CPU_TELEMETRY_ERROR ||\n        second.load.metric.status != CPU_TELEMETRY_ERROR) {
-        fprintf(stderr,"malformed memory/PSI fixtures were not reported as errors\n"); return 1;
+        second.psi_cpu.metric.status != CPU_TELEMETRY_ERROR ||
+        second.load.metric.status != CPU_TELEMETRY_ERROR) {
+        fprintf(stderr,"malformed memory/PSI/load fixtures were not reported as errors\n"); return 1;
     }
     cpu_system_context_cleanup(&context);
     clear_fixture_env();
