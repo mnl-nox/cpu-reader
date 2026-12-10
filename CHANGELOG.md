@@ -5,6 +5,7 @@
 ### Added
 - Added an experimental, additive C API for per-logical-CPU utilization, CPU/package thermal observation, per-CPU cpufreq when exported, RAM/swap, PSI, per-interface RX/TX counters and rates, and per-block-device read/write counters and rates.
 - Added deterministic procfs fixture tests for sparse logical CPU IDs, CPU deltas, memory/swap, PSI, network and block-device counters.
+- Integrated the telemetry API into the ncurses process monitor and GTK4 dashboard for CPU, memory, swap, temperature, PSI, network and block I/O.
 
 ### Limitations under active development
 - System telemetry API currently uses fixed-capacity caller-owned snapshot/context structures. Frontend integration and full parser edge-case coverage remain in progress; do not treat the new API as stable ABI yet.
