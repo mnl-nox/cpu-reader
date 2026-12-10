@@ -58,6 +58,29 @@ static int write_cmdline(const char *root, pid_t pid) {
     return fclose(file) == 0 ? 0 : -1;
 }
 
+static int write_thread(const char *root, pid_t tgid, pid_t tid,
+                         const char *name, unsigned long long utime,
+                         unsigned long long stime, unsigned long long starttime,
+                         long rss_pages, unsigned int threads, uid_t uid) {
+    char path[512], line[1024];
+    snprintf(path, sizeof(path), "%s/%ld/task", root, (long)tgid);
+    if (mkdir(path, 0700) != 0 && errno != EEXIST) return -1;
+    snprintf(path, sizeof(path), "%s/%ld/task/%ld", root, (long)tgid, (long)tid);
+    if (mkdir(path, 0700) != 0 && errno != EEXIST) return -1;
+    snprintf(path, sizeof(path), "%s/%ld/task/%ld/stat", root, (long)tgid, (long)tid);
+    snprintf(line, sizeof(line),
+             "%ld (%s) R 1 %ld %ld 0 -1 4194304 10 0 0 0 %llu %llu 0 0 20 0 %u 0 %llu 1048576 %ld\n",
+             (long)tid, name, (long)tgid, (long)tgid,
+             utime, stime, threads, starttime, rss_pages);
+    if (write_text(path, line) != 0) return -1;
+    snprintf(path, sizeof(path), "%s/%ld/task/%ld/status", root, (long)tgid, (long)tid);
+    snprintf(line, sizeof(line),
+             "Name:\t%s\nTgid:\t%ld\nUid:\t%lu\t%lu\t%lu\t%lu\nThreads:\t%u\n",
+             name, (long)tgid, (unsigned long)uid, (unsigned long)uid,
+             (unsigned long)uid, (unsigned long)uid, threads);
+    return write_text(path, line);
+}
+
 static int find_process(const cpu_process_snapshot_t *snapshot, pid_t pid) {
     size_t i;
     for (i = 0; i < snapshot->process_count; ++i)
