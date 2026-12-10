@@ -141,7 +141,8 @@ int main(void) {
     {
         char oversized[1400];
         memcpy(oversized, "cpu0 ", 5);
-        memset(oversized + 5, '9', sizeof(oversized) - 6);\n        oversized[sizeof(oversized) - 1] = '\\0';
+        memset(oversized + 5, '9', sizeof(oversized) - 6);
+        oversized[sizeof(oversized) - 1] = '\0';
         if (write_text(path, oversized) != 0) return 1;
     }
     if (cpu_system_collect(&context,&options,&first) != 0 ||
