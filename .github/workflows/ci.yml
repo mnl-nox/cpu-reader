@@ -123,10 +123,15 @@ jobs:
           cat > /tmp/cpu-reader-consumer.c <<'EOF'
           #include <stdio.h>
           #include "cpu_diagnostics.h"
+          #include "cpu_system_telemetry.h"
           int main(void) {
               cpu_diagnostic_report_t report;
               cpu_error_info_t error;
-              return cpu_get_diagnostic_report(&report, &error);
+              cpu_system_context_t context; cpu_system_options_t options; cpu_system_snapshot_t snapshot;
+              if (cpu_get_diagnostic_report(&report, &error) != 0) return 1;
+              if (cpu_system_context_init(&context) != 0) return 2;
+              cpu_system_options_init(&options);
+              return cpu_system_collect(&context, &options, &snapshot);
           }
           EOF
           cc $(pkg-config --cflags cpu-reader) /tmp/cpu-reader-consumer.c $(pkg-config --libs cpu-reader) -o /tmp/cpu-reader-consumer
