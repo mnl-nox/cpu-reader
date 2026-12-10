@@ -102,6 +102,7 @@ Configure before collection and before starting worker threads:
 | CPU_READER_PSI_MEMORY_PATH | /proc/pressure/memory |
 | CPU_READER_PSI_IO_PATH | /proc/pressure/io |
 | CPU_READER_CPU_TEMP_PATH | No override; if set, file contains millidegrees Celsius |
+| CPU_READER_CPUFREQ_ROOT_PATH | /sys/devices/system/cpu |
 | CPU_READER_THERMAL_PATH | /sys/class/thermal |
 
 These variables are intended for deterministic tests and diagnostics. Do not point production collectors at attacker-controlled files or change environment variables concurrently with collection.
