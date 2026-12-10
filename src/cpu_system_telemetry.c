@@ -316,7 +316,7 @@ static void save_context(cpu_system_context_t *ctx,uint64_t stamp,int include_lo
     FILE *f;
     ctx->timestamp_ns=stamp; ctx->include_loopback=include_loopback;
     f=fopen(env_path("CPU_READER_PROC_STAT_PATH","/proc/stat"),"r");
-    if(f){char line[1024];ctx->cpu_count=0;while(fgets(line,sizeof(line),f)){unsigned int id;unsigned long long v[8]={0};char *p=line+3,*end;int j;
+    if(f){char line[1024];ctx->cpu_count=0;while(fgets(line,sizeof(line),f)){unsigned int id;unsigned long long v[8]={0};const char *p=line+3;char *end;int j;
       if(strncmp(line,"cpu",3)||!isdigit((unsigned char)line[3]))continue;
       unsigned long parsed_id=strtoul(line+3,&end,10);if(parsed_id>UINT_MAX)continue;id=(unsigned int)parsed_id;p=end;
       for(j=0;j<8;j++){while(*p==' '||*p=='\t')p++;if(*p=='-'||*p=='+')break;errno=0;v[j]=strtoull(p,&end,10);if(errno||end==p)break;p=end;}
