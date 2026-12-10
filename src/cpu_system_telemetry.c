@@ -215,6 +215,8 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
         ctx->aggregate_total = aggregate_total;
         ctx->aggregate_idle = aggregate_idle;
         ctx->aggregate_valid = 1;
+    } else {
+        ctx->aggregate_valid = 0;
     }
     return 0;
 }
