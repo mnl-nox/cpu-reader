@@ -86,7 +86,9 @@ static int cpu_find_previous(const cpu_system_context_t *ctx, unsigned int id,
     return -1;
 }
 
-/* /proc/stat exposes cumulative USER_HZ counters; percentages are derived only\n * from same-identity deltas, with idle+iowait treated as idle time. */\nstatic int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
+/* /proc/stat exposes cumulative USER_HZ counters; percentages are derived only
+ * from same-identity deltas, with idle+iowait treated as idle time. */
+static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
                            uint64_t stamp) {
     FILE *f = fopen(env_path("CPU_READER_PROC_STAT_PATH", "/proc/stat"), "r");
     char line[1024];
@@ -389,7 +391,8 @@ static int find_net_previous(const cpu_system_context_t *ctx,const char *name,ui
     size_t i; for(i=0;i<ctx->network_count;i++) if(!strcmp(ctx->network[i].name,name)){*rx=ctx->network[i].rx;*tx=ctx->network[i].tx;return 0;} return -1;
 }
 
-/* /proc/net/dev counters are bytes; rates require two samples of one interface. */\nstatic void read_network_domain(const cpu_system_context_t *ctx,
+/* /proc/net/dev counters are bytes; rates require two samples of one interface. */
+static void read_network_domain(const cpu_system_context_t *ctx,
                                 const cpu_system_options_t *opt,
                                 cpu_system_snapshot_t *s, uint64_t stamp) {
     FILE *f = fopen(env_path("CPU_READER_NET_DEV_PATH", "/proc/net/dev"), "r");
@@ -461,7 +464,8 @@ static int find_block_previous(const cpu_system_context_t *ctx,const char *name,
     size_t i; for(i=0;i<ctx->block_count;i++) if(!strcmp(ctx->blocks[i].name,name)){*r=ctx->blocks[i].read_bytes;*w=ctx->blocks[i].written_bytes;return 0;} return -1;
 }
 
-/* Linux diskstats sector counters use 512-byte sectors, independent of device\n * logical block size; stacked devices may overlap and must not be summed blindly. */\nstatic void read_block_domain(const cpu_system_context_t *ctx,
+/* Linux diskstats sector counters use 512-byte sectors, independent of device\n * logical block size; stacked devices may overlap and must not be summed blindly. */
+static void read_block_domain(const cpu_system_context_t *ctx,
                                cpu_system_snapshot_t *s, uint64_t stamp) {
     FILE *f = fopen(env_path("CPU_READER_DISKSTATS_PATH", "/proc/diskstats"), "r");
     char line[512];
