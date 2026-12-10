@@ -37,13 +37,13 @@ typedef struct {
     pid_t pid;
     unsigned long long starttime;
     unsigned long long ticks;
+    unsigned long long total_ticks;
     int used;
 } ProcSample;
 
 static ProcSample sample_cache[SAMPLE_CACHE_SIZE];
 static size_t sample_cursor;
 static long online_cpus = 1;
-static unsigned long long previous_total;
 static long mem_total_kb;
 static long mem_available_kb;
 static long swap_total_kb;
@@ -89,7 +89,7 @@ static void read_memory(void)
 
 static double update_process_sample(pid_t pid, unsigned long long starttime,
                                      unsigned long long ticks,
-                                     unsigned long long total_delta)
+                                     unsigned long long total_ticks)
 {
     size_t start = (size_t)((unsigned long)pid % SAMPLE_CACHE_SIZE);
     size_t slot_index = SAMPLE_CACHE_SIZE;
@@ -104,13 +104,15 @@ static double update_process_sample(pid_t pid, unsigned long long starttime,
             break;
         }
         if (sample->pid == pid) {
-            if (sample->starttime == starttime && total_delta > 0 &&
-                ticks >= sample->ticks) {
+            if (sample->starttime == starttime &&
+                total_ticks > sample->total_ticks && ticks >= sample->ticks) {
+                unsigned long long interval = total_ticks - sample->total_ticks;
                 usage = 100.0 * (double)(ticks - sample->ticks) *
-                        (double)online_cpus / (double)total_delta;
+                        (double)online_cpus / (double)interval;
             }
             sample->starttime = starttime;
             sample->ticks = ticks;
+            sample->total_ticks = total_ticks;
             return usage;
         }
     }
@@ -121,11 +123,12 @@ static double update_process_sample(pid_t pid, unsigned long long starttime,
     sample_cache[slot_index].pid = pid;
     sample_cache[slot_index].starttime = starttime;
     sample_cache[slot_index].ticks = ticks;
+    sample_cache[slot_index].total_ticks = total_ticks;
     sample_cache[slot_index].used = 1;
     return usage;
 }
 
-static int read_process(pid_t pid, Proc *p, unsigned long long total_delta)
+static int read_process(pid_t pid, Proc *p, unsigned long long total_ticks)
 {
     char path[64], line[4096], *right, *save = NULL, *tok;
     FILE *f;
@@ -162,7 +165,7 @@ static int read_process(pid_t pid, Proc *p, unsigned long long total_delta)
     p->ticks = utime + stime;
     p->starttime = start;
     p->rss_kb = rss_pages > 0 ? (long)((double)rss_pages * (double)sysconf(_SC_PAGESIZE) / 1024.0) : 0;
-    p->cpu = update_process_sample(pid, p->starttime, p->ticks, total_delta);
+    p->cpu = update_process_sample(pid, p->starttime, p->ticks, total_ticks);
     if (mem_total_kb > 0) p->mem = 100.0 * (double)p->rss_kb / (double)mem_total_kb;
 
     snprintf(path, sizeof(path), "/proc/%ld/status", (long)pid);
@@ -232,12 +235,10 @@ static void collect(void)
 {
     DIR *dir = opendir("/proc");
     struct dirent *entry;
-    unsigned long long total = 0, delta = 0;
+    unsigned long long total = 0;
+    int total_valid = read_cpu_total(&total) == 0;
     size_t n = 0;
     read_memory();
-    if (read_cpu_total(&total) == 0 && previous_total && total >= previous_total)
-        delta = total - previous_total;
-    previous_total = total;
     if (!dir) return;
     while ((entry = readdir(dir)) != NULL && n < MAX_ROWS) {
         char *end;
@@ -246,7 +247,7 @@ static void collect(void)
         if (!isdigit((unsigned char)entry->d_name[0])) continue;
         errno = 0; value = strtol(entry->d_name, &end, 10);
         if (errno || *end || value <= 0 || value > INT_MAX) continue;
-        if (read_process((pid_t)value, &p, delta) == 0) rows[n++] = p;
+        if (read_process((pid_t)value, &p, total_valid ? total : 0) == 0) rows[n++] = p;
     }
     closedir(dir);
     row_count = n;
