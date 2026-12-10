@@ -95,8 +95,8 @@ typedef struct {
     double average_1m;
     double average_5m;
     double average_15m;
-    unsigned int runnable;
-    unsigned int total_processes;
+    unsigned int runnable_tasks;
+    unsigned int total_tasks;
     uint64_t last_pid;
     cpu_telemetry_metric_t metric;
 } cpu_telemetry_load_t;
