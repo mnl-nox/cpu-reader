@@ -515,6 +515,22 @@ local informativo sem limiar rígido.
 
 ---
 
+## ADR-0016: Contrato versionado para telemetria avançada do sistema
+
+**Status:** PROPOSTO — revisão pendente.
+
+**Contexto:** O CPU Reader precisa evoluir de métricas agregadas de CPU para telemetria por domínio (CPU lógica, memória/swap/PSI, rede e I/O de bloco). Adicionar campos às estruturas legadas pode quebrar ABI; misturar parsing e apresentação cria dependência dos frontends em interfaces internas do kernel.
+
+**Decisão proposta:** Introduzir cabeçalho público dedicado, snapshots versionados, estado e proveniência por métrica, timestamp monotônico, contextos explícitos para deltas, ownership documentado e coletores independentes. Preservar integralmente os símbolos e layouts legados. A especificação normativa está em [telemetry-api-design.md](telemetry-api-design.md).
+
+**Segurança:** Coleta somente leitura, sem shell ou elevação de privilégio; limites estritos de parsing/alocação; ausência e falha nunca representadas como zero; não associar sensores package-level a núcleos sem evidência do kernel.
+
+**Consequências esperadas:** API aditiva e consumível por CLI/GTK sem parsing duplicado; snapshots parciais; mais testes com fixtures e manutenção explícita de estado para taxas. Nenhum símbolo deve ser publicado antes da aprovação desta proposta.
+
+**Validação requerida:** GCC/Clang, fixtures determinísticas, ASan/UBSan, hardening, Cppcheck, compatibilidade com API legada e CI multi-arquitetura.
+
+---
+
 ## Próximas ADRs Esperadas (Backlog)
 
 - **ADR-0015:** Revisão final da API de erros explícitos e compatibilidade ABI antes da versão 1.0
