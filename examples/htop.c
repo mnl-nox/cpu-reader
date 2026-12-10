@@ -35,6 +35,9 @@ static size_t row_count;
 static unsigned long long *previous_ticks;
 static unsigned long long previous_total;
 static long mem_total_kb;
+static long mem_available_kb;
+static long swap_total_kb;
+static long swap_free_kb;
 static int sort_mode;
 static int selected;
 static int first_row;
@@ -55,7 +58,7 @@ static int read_cpu_total(unsigned long long *out)
                &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9]);
     if (n < 4) return -1;
     *out = 0;
-    for (i = 0; i < n; ++i) *out += v[i];
+    for (i = 0; i < n && i < 8; ++i) *out += v[i];
     return 0;
 }
 
@@ -63,10 +66,13 @@ static void read_memory(void)
 {
     FILE *f = fopen("/proc/meminfo", "r");
     char line[256];
-    mem_total_kb = 0;
+    mem_total_kb = mem_available_kb = swap_total_kb = swap_free_kb = 0;
     if (!f) return;
     while (fgets(line, sizeof(line), f)) {
-        if (sscanf(line, "MemTotal: %ld kB", &mem_total_kb) == 1) break;
+        if (sscanf(line, "MemTotal: %ld kB", &mem_total_kb) == 1) continue;
+        if (sscanf(line, "MemAvailable: %ld kB", &mem_available_kb) == 1) continue;
+        if (sscanf(line, "SwapTotal: %ld kB", &swap_total_kb) == 1) continue;
+        if (sscanf(line, "SwapFree: %ld kB", &swap_free_kb) == 1) continue;
     }
     fclose(f);
 }
@@ -139,6 +145,19 @@ static int read_process(pid_t pid, Proc *p, unsigned long long total_delta)
         fclose(f);
     }
     if (!p->command[0]) snprintf(p->command, sizeof(p->command), "[process]");
+    snprintf(path, sizeof(path), "/proc/%ld/cmdline", (long)pid);
+    f = fopen(path, "r");
+    if (f) {
+        size_t used = fread(p->command, 1, sizeof(p->command) - 1, f);
+        fclose(f);
+        if (used > 0) {
+            size_t j;
+            for (j = 0; j < used; ++j)
+                if (p->command[j] == '\0') p->command[j] = ' ';
+            while (used > 0 && p->command[used - 1] == ' ') --used;
+            p->command[used] = '\0';
+        }
+    }
     return 0;
 }
 
@@ -201,7 +220,13 @@ static void draw(void)
              total, load1, load5, load15, (unsigned long)row_count);
     mvprintw(2, 0, "Sort: %s  Filter: %s", sort_mode == 1 ? "MEM" : sort_mode == 2 ? "PID" : "CPU",
              filter_text[0] ? filter_text : "(none)");
-    if (mem_total_kb > 0) mvprintw(3, 0, "RAM: %.1f GiB total", (double)mem_total_kb / 1048576.0);
+    if (mem_total_kb > 0 && mem_available_kb > 0)
+        mvprintw(3, 0, "RAM: %.1f/%.1f GiB usados (%.1f%%)  Swap: %.1f/%.1f GiB",
+                 (double)(mem_total_kb - mem_available_kb) / 1048576.0,
+                 (double)mem_total_kb / 1048576.0,
+                 100.0 * (double)(mem_total_kb - mem_available_kb) / (double)mem_total_kb,
+                 (double)(swap_total_kb - swap_free_kb) / 1048576.0,
+                 (double)swap_total_kb / 1048576.0);
     mvprintw(5, 0, "%-7s %-8s %1s %6s %6s %8s %7s %s",
              "PID", "USER", "S", "CPU%", "MEM%", "RSS(MB)", "PPID", "COMMAND");
     hline_at(6, w);
