@@ -23,6 +23,11 @@ static void metric_set(cpu_telemetry_metric_t *m, cpu_telemetry_status_t status,
     m->status = status;
     m->unit = unit;
     m->timestamp_ns = stamp;
+    m->error_code = status == CPU_TELEMETRY_UNAVAILABLE
+                         ? CPU_TELEMETRY_ERROR_UNAVAILABLE
+                         : (status == CPU_TELEMETRY_ERROR || status == CPU_TELEMETRY_PARTIAL)
+                               ? CPU_TELEMETRY_ERROR_INVALID_DATA
+                               : CPU_TELEMETRY_ERROR_NONE;
     if (source) snprintf(m->source, sizeof(m->source), "%s", source);
     if (message) snprintf(m->message, sizeof(m->message), "%s", message);
 }
