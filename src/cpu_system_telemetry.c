@@ -39,7 +39,8 @@ static int parse_u64(const char *s, uint64_t *out) {
     errno = 0;
     v = strtoull(s, &end, 10);
     if (errno == ERANGE || end == s) return -1;
-    while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n') ++end;
+    while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '
+') ++end;
     if (*end) return -1;
     *out = (uint64_t)v;
     return 0;
@@ -92,7 +93,8 @@ static int read_cpu_domain(const cpu_system_context_t *ctx, cpu_system_snapshot_
         return -1;
     }
     while (fgets(line, sizeof(line), f)) {
-        char label[32], *end;\n        const char *p = line;
+        char label[32], *end;
+        const char *p = line;
         uint64_t v[10] = {0}, total = 0, idle = 0, prev_total, prev_idle;
         unsigned int id;
         int n = 0, i;
