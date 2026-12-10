@@ -319,18 +319,39 @@ static void read_load_domain(cpu_system_snapshot_t *s, uint64_t stamp) {
                CPU_TELEMETRY_UNIT_NONE, stamp, path, "");
 }
 
-static void read_psi_file(const char *path, cpu_telemetry_psi_t *out, uint64_t stamp) {
-    FILE *f=fopen(path,"r"); char line[256], kind[16]; double a,b,c; unsigned long long total;
-    if (!f) { metric_set(&out->metric, CPU_TELEMETRY_UNAVAILABLE, CPU_TELEMETRY_UNIT_MICROSECONDS, stamp, path, strerror(errno)); return; }
-    while (fgets(line,sizeof(line),f)) {
-        if (sscanf(line,"%15s avg10=%lf avg60=%lf avg300=%lf total=%llu",kind,&a,&b,&c,&total)==5 && !strcmp(kind,"some")) {
-            if (isfinite(a)&&isfinite(b)&&isfinite(c)&&a>=0&&b>=0&&c>=0) {
-                out->avg10=a; out->avg60=b; out->avg300=c; out->total_us=(uint64_t)total;
-                metric_set(&out->metric,CPU_TELEMETRY_OK,CPU_TELEMETRY_UNIT_MICROSECONDS,stamp,path,""); fclose(f); return;
-            }
+static void read_psi_file(const char *path, cpu_telemetry_psi_t *out,
+                           uint64_t stamp) {
+    FILE *f = fopen(path, "r");
+    char line[256], kind[16], a_text[40], b_text[40], c_text[40], total_text[40];
+    uint64_t total;
+    if (!f) {
+        metric_set(&out->metric, CPU_TELEMETRY_UNAVAILABLE,
+                   CPU_TELEMETRY_UNIT_MICROSECONDS, stamp, path, strerror(errno));
+        return;
+    }
+    while (fgets(line, sizeof(line), f)) {
+        if (sscanf(line, "%15s %39s %39s %39s %39s",
+                   kind, a_text, b_text, c_text, total_text) == 5 &&
+            strcmp(kind, "some") == 0 &&
+            strncmp(a_text, "avg10=", 6) == 0 &&
+            strncmp(b_text, "avg60=", 6) == 0 &&
+            strncmp(c_text, "avg300=", 7) == 0 &&
+            strncmp(total_text, "total=", 6) == 0 &&
+            parse_nonnegative_double(a_text + 6, &out->avg10) == 0 &&
+            parse_nonnegative_double(b_text + 6, &out->avg60) == 0 &&
+            parse_nonnegative_double(c_text + 7, &out->avg300) == 0 &&
+            parse_u64(total_text + 6, &total) == 0) {
+            out->total_us = total;
+            metric_set(&out->metric, CPU_TELEMETRY_OK,
+                       CPU_TELEMETRY_UNIT_MICROSECONDS, stamp, path, "");
+            fclose(f);
+            return;
         }
     }
-    fclose(f); metric_set(&out->metric,CPU_TELEMETRY_ERROR,CPU_TELEMETRY_UNIT_MICROSECONDS,stamp,path,"PSI some line missing or malformed");
+    fclose(f);
+    metric_set(&out->metric, CPU_TELEMETRY_ERROR,
+               CPU_TELEMETRY_UNIT_MICROSECONDS, stamp, path,
+               "PSI some line missing or malformed");
 }
 
 static int find_net_previous(const cpu_system_context_t *ctx,const char *name,uint64_t *rx,uint64_t *tx) {
