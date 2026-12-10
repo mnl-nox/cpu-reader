@@ -18,6 +18,7 @@ Este índice organiza a documentação por tarefa e identifica a fonte de verdad
 - [Comparação Open Source e práticas de engenharia](engineering-reference.md)
 - [Modelo de segurança CI/CD](ci-cd-security.md)
 - [Roadmap de telemetria de sistema](system-telemetry-roadmap.md)
+- [Contrato proposto da API de telemetria](telemetry-api-design.md) — proposta em revisão; ainda não implementada.
 - [Requisitos funcionais](requerimentos.md)
 - [Requisitos não funcionais](requisitos-nao-funcionais.md)
 - [Registros de decisões arquiteturais (ADRs)](architecture-decision-records.md)
