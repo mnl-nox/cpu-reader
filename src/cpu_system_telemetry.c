@@ -45,6 +45,13 @@ static int parse_u64(const char *s, uint64_t *out) {
     return 0;
 }
 
+static int line_is_complete(FILE *file, const char *line) {
+    int ch;
+    if (strchr(line, '\n') != NULL || feof(file)) return 1;
+    while ((ch = fgetc(file)) != '\n' && ch != EOF) { }
+    return 0;
+}
+
 static int add_u64(uint64_t a, uint64_t b, uint64_t *out) {
     if (UINT64_MAX - a < b) return -1;
     *out = a + b;
@@ -104,6 +111,7 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
         unsigned int id;
         int n = 0;
         size_t i;
+        if (!line_is_complete(f, line)) { malformed = 1; continue; }
         if (strncmp(line, "cpu ", 4) == 0) {
             const char *q = line + 4; char *qend;
             uint64_t av[8] = {0}, at = 0, ai = 0;
@@ -255,6 +263,7 @@ static void read_memory_domain(cpu_system_snapshot_t *s, uint64_t stamp) {
     }
     while (fgets(line, sizeof(line), f)) {
         unsigned long long value;
+        if (!line_is_complete(f, line)) { bad = 1; continue; }
         unit[0] = '\0';
         if (sscanf(line, "%63[^:]: %llu %15s", key, &value, unit) < 2) continue;
         if (unit[0] && strcmp(unit, "kB") != 0) continue;
@@ -306,7 +315,7 @@ static void read_load_domain(cpu_system_snapshot_t *s, uint64_t stamp) {
                    CPU_TELEMETRY_UNIT_NONE, stamp, path, strerror(errno));
         return;
     }
-    if (!fgets(line, sizeof(line), f) ||
+    if (!fgets(line, sizeof(line), f) || !line_is_complete(f, line) ||
         sscanf(line, "%31s %31s %31s %47s %31s",
                a_text, b_text, c_text, task_text, pid_text) != 5) {
         fclose(f);
@@ -351,6 +360,7 @@ static void read_psi_file(const char *path, cpu_telemetry_psi_t *out,
         return;
     }
     while (fgets(line, sizeof(line), f)) {
+        if (!line_is_complete(f, line)) continue;
         if (sscanf(line, "%15s %39s %39s %39s %39s",
                    kind, a_text, b_text, c_text, total_text) == 5 &&
             strcmp(kind, "some") == 0 &&
@@ -400,6 +410,7 @@ static void read_network_domain(const cpu_system_context_t *ctx,
     }
     while (fgets(line, sizeof(line), f)) {
         char *colon = strchr(line, ':');
+        if (!line_is_complete(f, line)) { malformed = 1; continue; }
         char name[CPU_TELEMETRY_NAME_MAX], *save = NULL; const char *token;
         uint64_t counters[16];
         size_t n = 0;
@@ -463,6 +474,7 @@ static void read_block_domain(const cpu_system_context_t *ctx,
     }
     while (fgets(line, sizeof(line), f)) {
         unsigned int major, minor;
+        if (!line_is_complete(f, line)) { malformed = 1; continue; }
         char name[CPU_TELEMETRY_NAME_MAX], *save = NULL, *cursor; const char *token;
         uint64_t values[16];
         size_t n = 0;
