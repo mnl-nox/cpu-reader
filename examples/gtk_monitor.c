@@ -16,12 +16,6 @@
 #define MAX_CPUS CPU_TELEMETRY_MAX_CPUS
 
 typedef struct {
-    unsigned long long total;
-    unsigned long long idle;
-    int valid;
-} CpuSample;
-
-typedef struct {
     GtkWidget *label;
     GtkWidget *bar;
 } CoreRow;
@@ -185,7 +179,7 @@ static void update_cores(Dashboard *d) {
             continue;
         }
         if (cpu->usage.status == CPU_TELEMETRY_OK) {
-            snprintf(text, sizeof(text), "CPU %u · %.1f%%", cpu->id, cpu->usage.value);
+            if (cpu->frequency.status == CPU_TELEMETRY_OK)\n                snprintf(text, sizeof(text), "CPU %u · %.1f%% · %.0f MHz", cpu->id, cpu->usage.value, cpu->frequency.value);\n            else\n                snprintf(text, sizeof(text), "CPU %u · %.1f%%", cpu->id, cpu->usage.value);
             set_value(row->label, text);
             snprintf(text, sizeof(text), "%.1f%%", cpu->usage.value);
             gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(row->bar), cpu->usage.value / 100.0);
@@ -236,11 +230,13 @@ static void update_dashboard(Dashboard *d) {
     update_disk(d);
     update_network(d);
     if (d->psi_label) {
-        if (d->telemetry.psi_cpu.metric.status == CPU_TELEMETRY_OK)
-            snprintf(text, sizeof(text), "PSI CPU avg10 %.2f%% · Memória %.2f%% · I/O %.2f%%",
+        if (d->telemetry.psi_cpu.metric.status == CPU_TELEMETRY_OK &&
+            d->telemetry.psi_memory.metric.status == CPU_TELEMETRY_OK &&
+            d->telemetry.psi_io.metric.status == CPU_TELEMETRY_OK)
+            snprintf(text, sizeof(text), "PSI avg10 · CPU %.2f%% · Memória %.2f%% · I/O %.2f%%",
                      d->telemetry.psi_cpu.avg10, d->telemetry.psi_memory.avg10,
                      d->telemetry.psi_io.avg10);
-        else snprintf(text, sizeof(text), "PSI indisponível no kernel");
+        else snprintf(text, sizeof(text), "PSI parcialmente disponível ou não suportado pelo kernel");
         set_value(d->psi_label, text);
     }
     set_value(d->status, "Atualização a cada segundo · snapshots locais do kernel Linux; disponibilidade depende do kernel, driver e ambiente.");
