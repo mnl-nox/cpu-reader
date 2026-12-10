@@ -217,7 +217,7 @@ static void draw(void)
                  (long)rows[i].pid, rows[i].user, rows[i].state,
                  rows[i].cpu, rows[i].mem, (double)rows[i].rss_kb / 1024.0,
                  (long)rows[i].ppid);
-        if (w > 65) mvaddnstr(y, 57, rows[i].command, w - 58);
+        if (w > 62) mvaddnstr(y, 59, rows[i].command, w - 60);
         if (index - 1 == selected) attroff(A_REVERSE);
         ++shown;
     }
