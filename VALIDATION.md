@@ -16,6 +16,7 @@ git clone https://github.com/mnl-nox/cpu-reader.git
 cd cpu-reader
 make clean
 make test
+make test-system-telemetry
 make htop
 python3 tests/test_htop_smoke.py
 make clean
@@ -59,7 +60,8 @@ O teste de UI deve ser executado em ambiente com servidor gráfico ou Xvfb. A in
 
 ## Critérios de aceitação
 
-- A API retorna dados válidos ou valores de erro documentados.
+- A API legada retorna dados válidos ou valores de erro documentados.
+- A API de telemetria retorna snapshots versionados e estados por domínio; fixtures determinísticas cobrem IDs de CPU esparsos, baseline/deltas, RAM/swap, PSI, rede e I/O de bloco.
 - O relatório de diagnóstico distingue valor válido, baseline, indisponibilidade e falha por métrica.
 - O teste concorrente usa contextos independentes; compartilhar um contexto entre threads exige sincronização externa.
 - Snapshots retornados por <code>cpu_get_info()</code> são liberados com <code>cpu_free_info()</code>.
@@ -68,6 +70,7 @@ O teste de UI deve ser executado em ambiente com servidor gráfico ou Xvfb. A in
 - <code>physical_cores == 0</code> indica topologia física desconhecida/indisponível, não ausência de núcleos.
 - Falhas em testes funcionais, sanitizers, hardening ou análise estática bloqueiam uma release.
 - O pacote declara as dependências necessárias, instala sem erro e executa os smoke tests CLI e GUI.
+- A API de telemetria do sistema passa os testes de fixtures em GCC/Clang e sanitizers.
 - O monitor ncurses compila com GCC/Clang e conclui o teste PTY sem falha.
 - A saída de nomes/argumentos de processos é sanitizada contra caracteres de controle antes de chegar ao terminal.
 
