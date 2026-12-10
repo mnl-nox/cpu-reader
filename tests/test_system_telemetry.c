@@ -51,7 +51,7 @@ int main(void) {
     WRITE("stat", "cpu 100 0 50 850 0 0 0 0\ncpu0 50 0 25 425 0 0 0 0\ncpu2 50 0 25 425 0 0 0 0\n");
     WRITE("loadavg", "1.25 0.75 0.50 3/120 4567\n");
     WRITE("meminfo", "MemTotal: 1000 kB\nMemAvailable: 400 kB\nMemFree: 300 kB\nSwapTotal: 100 kB\nSwapFree: 60 kB\n");
-    WRITE("netdev", "Inter-| Receive | Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n eth0: 1000 1 0 0 0 0 0 0 2000 1 0 0 0 0 0 0\n");
+    WRITE("netdev", "Inter-| Receive | Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n eth0: 1000 1 0 0 0 0 0 0 2000 1 0 0 0 0 0 0\n lo: 100 1 0 0 0 0 0 0 200 1 0 0 0 0 0 0\n");
     WRITE("diskstats", "8 0 sda 1 0 10 0 2 0 20 0 0 0 0\n");
     WRITE("psi-cpu", "some avg10=1.00 avg60=0.50 avg300=0.25 total=1234\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\n");
     WRITE("psi-memory", "some avg10=2.00 avg60=1.00 avg300=0.50 total=2345\n");
@@ -87,7 +87,7 @@ int main(void) {
     snprintf(path,sizeof(path),"%s/stat",dir);
     if (write_text(path,"cpu 150 0 70 880 0 0 0 0\ncpu0 75 0 35 440 0 0 0 0\ncpu2 75 0 35 440 0 0 0 0\n") != 0) return 1;
     snprintf(path,sizeof(path),"%s/netdev",dir);
-    if (write_text(path,"Inter-| Receive | Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n eth0: 3000 1 0 0 0 0 0 0 6000 1 0 0 0 0 0 0\n") != 0) return 1;
+    if (write_text(path,"Inter-| Receive | Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n eth0: 3000 1 0 0 0 0 0 0 6000 1 0 0 0 0 0 0\n lo: 300 1 0 0 0 0 0 0 600 1 0 0 0 0 0 0\n") != 0) return 1;
     snprintf(path,sizeof(path),"%s/diskstats",dir);
     if (write_text(path,"8 0 sda 2 0 20 0 4 0 40 0 0 0 0\n") != 0) return 1;
     if (cpu_system_collect(&context,&options,&second) != 0) return 1;
