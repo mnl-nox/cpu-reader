@@ -69,7 +69,7 @@ A primeira amostra e qualquer PID novo/reutilizado/reaparecido recebem `CPU_PROC
 - `cpu_process_collect()` aloca `snapshot.processes`; libere com `cpu_process_snapshot_destroy()`.
 - Snapshot `PARTIAL` significa que alguns processos desapareceram, ficaram inacessíveis ou tinham campos incompletos durante a leitura.
 - `skipped_count` contabiliza entradas que não puderam ser lidas como processos.
-- `include_threads` está reservado e é rejeitado na versão atual; a enumeração individual de TIDs será habilitada junto da interface de threads.
+- `include_threads=1` enumera cada TID em `/proc/[pid]/task/[tid]`; nesses registros `pid` é o TID e `tgid` identifica o líder. O cmdline é compartilhado a partir do líder. Ações mutáveis devem permanecer desabilitadas para linhas de thread nesta versão.
 - O limite padrão é 8192 entradas; opções podem elevar até 65536. Limites evitam crescimento ilimitado de memória.
 
 ## Ações mutáveis
@@ -90,7 +90,7 @@ A biblioteca nunca eleva privilégios, não executa shell e não envia sinais au
 - UID, command line e nome são dados não confiáveis. A UI deve sanitizar antes de renderizar.
 - A visão de procfs pode ser filtrada por namespaces, hidepid, containers e permissões.
 - CPU% depende de USER_HZ e amostras consecutivas; não é tempo real instantâneo.
-- A API ainda não enumera threads individualmente e não fornece árvore de processos pronta; os consumidores podem construir a árvore com PPID, tratando pais ausentes.
+- A API enumera threads individualmente quando solicitado, mas não fornece árvore de processos pronta; os consumidores podem construir a árvore com PPID, tratando pais ausentes.
 
 ## Fixtures
 
