@@ -177,7 +177,6 @@ static void update_memory(Dashboard *d) {
 
 static void update_load(Dashboard *d) {
     FILE *f = fopen("/proc/loadavg", "r");
-    char text[256];
     double a, b, c;
     int running = 0, total = 0;
     if (!f) {
@@ -185,6 +184,7 @@ static void update_load(Dashboard *d) {
         return;
     }
     if (fscanf(f, "%lf %lf %lf %d/%d", &a, &b, &c, &running, &total) == 5) {
+        char text[256];
         snprintf(text, sizeof(text), "1 min %.2f · 5 min %.2f · 15 min %.2f · executáveis %d/%d",
                  a, b, c, running, total);
         set_value(d->load_label, text);
