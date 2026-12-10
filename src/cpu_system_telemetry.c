@@ -39,8 +39,7 @@ static int parse_u64(const char *s, uint64_t *out) {
     errno = 0;
     v = strtoull(s, &end, 10);
     if (errno == ERANGE || end == s) return -1;
-    while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '
-') ++end;
+    while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n') ++end;
     if (*end) return -1;
     *out = (uint64_t)v;
     return 0;
