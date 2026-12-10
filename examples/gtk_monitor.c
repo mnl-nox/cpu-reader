@@ -179,7 +179,10 @@ static void update_cores(Dashboard *d) {
             continue;
         }
         if (cpu->usage.status == CPU_TELEMETRY_OK) {
-            if (cpu->frequency.status == CPU_TELEMETRY_OK)\n                snprintf(text, sizeof(text), "CPU %u · %.1f%% · %.0f MHz", cpu->id, cpu->usage.value, cpu->frequency.value);\n            else\n                snprintf(text, sizeof(text), "CPU %u · %.1f%%", cpu->id, cpu->usage.value);
+            if (cpu->frequency.status == CPU_TELEMETRY_OK)
+                snprintf(text, sizeof(text), "CPU %u · %.1f%% · %.0f MHz", cpu->id, cpu->usage.value, cpu->frequency.value);
+            else
+                snprintf(text, sizeof(text), "CPU %u · %.1f%%", cpu->id, cpu->usage.value);
             set_value(row->label, text);
             snprintf(text, sizeof(text), "%.1f%%", cpu->usage.value);
             gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(row->bar), cpu->usage.value / 100.0);
