@@ -93,7 +93,8 @@ int main(void) {
         first.swap.used_percent < 39.9 || first.swap.used_percent > 40.1 ||
         first.load.metric.status != CPU_TELEMETRY_OK || first.load.runnable_tasks != 3 || first.load.total_tasks != 120 || first.load.last_pid != 4567 ||
         first.cpus[0].frequency.status != CPU_TELEMETRY_OK || first.cpus[0].frequency.value < 2499.9 || first.cpus[0].frequency.value > 2500.1 ||
-        first.cpus[1].frequency.status != CPU_TELEMETRY_UNAVAILABLE ||\n        first.cpus[1].frequency.error_code != CPU_TELEMETRY_ERROR_UNAVAILABLE ||
+        first.cpus[1].frequency.status != CPU_TELEMETRY_UNAVAILABLE ||
+        first.cpus[1].frequency.error_code != CPU_TELEMETRY_ERROR_UNAVAILABLE ||
         first.temperature.status != CPU_TELEMETRY_OK ||
         first.temperature.value < 41.9 || first.temperature.value > 42.1 ||
         first.psi_cpu.metric.status != CPU_TELEMETRY_OK) {
@@ -181,7 +182,8 @@ int main(void) {
     snprintf(path,sizeof(path),"%s/meminfo",dir);
     if (write_text(path,"MemTotal: 18446744073709551615 kB\nMemAvailable: 1 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n") != 0) return 1;
     if (cpu_system_collect(&context,&options,&second) != 0) return 1;
-    if (second.memory.metric.status != CPU_TELEMETRY_ERROR ||\n        second.memory.metric.error_code != CPU_TELEMETRY_ERROR_INVALID_DATA ||
+    if (second.memory.metric.status != CPU_TELEMETRY_ERROR ||
+        second.memory.metric.error_code != CPU_TELEMETRY_ERROR_INVALID_DATA ||
         second.psi_cpu.metric.status != CPU_TELEMETRY_ERROR ||
         second.load.metric.status != CPU_TELEMETRY_ERROR) {
         fprintf(stderr,"malformed memory/PSI/load fixtures were not reported as errors\n"); return 1;
