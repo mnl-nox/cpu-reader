@@ -38,7 +38,8 @@ The core library does not depend on ncurses or GTK4.
 - CPU model, flags and topology when exposed by the running system.
 - Aggregate CPU utilization derived from successive /proc/stat samples.
 - Optional temperature and current-frequency observations, depending on kernel interfaces and drivers.
-- Diagnostic reports with explicit per-metric status, error information and source metadata where available.\n- Experimental system telemetry API for per-logical-CPU usage, CPU/package temperature, per-CPU frequency when exposed, RAM/swap, PSI, per-interface network counters/rates and per-block-device I/O counters/rates. The API is in active validation and has fixed bounded snapshot arrays.
+- Diagnostic reports with explicit per-metric status, error information and source metadata where available.
+- Experimental system telemetry API for per-logical-CPU usage, CPU/package temperature, per-CPU frequency when exposed, RAM/swap, PSI, per-interface network counters/rates and per-block-device I/O counters/rates. The API is in active validation and has fixed bounded snapshot arrays.
 - Independent sampling contexts and documented ownership/concurrency contracts.
 - Functional, platform and concurrency tests, sanitizer/hardening targets and Debian packaging.
 
@@ -170,7 +171,8 @@ The library distinguishes valid values, baseline, unavailable metrics and errors
 - [Local validation guide](VALIDATION.md)
 - [CI/CD security model](doc/ci-cd-security.md)
 - [C API](wiki/API.md)
-- [Diagnostic API](wiki/Diagnostic-API.md)\n- [System telemetry API](wiki/System-Telemetry-API.md)
+- [Diagnostic API](wiki/Diagnostic-API.md)
+- [System telemetry API](wiki/System-Telemetry-API.md)
 - [FAQ](wiki/FAQ.md)
 - [Changelog](CHANGELOG.md)
 - [Release policy](RELEASING.md)
