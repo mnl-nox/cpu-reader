@@ -479,7 +479,7 @@ int main(void)
         draw();
         key = getch();
         if (key == 'q' || key == KEY_F(10)) break;
-        if (key == KEY_DOWN) { ++selected; if (selected >= first_row + LINES - 10) ++first_row; }
+        if (key == KEY_DOWN) { ++selected; if (selected >= first_row + LINES - 12) ++first_row; }
         else if (key == KEY_UP) { if (selected > 0) --selected; if (first_row > 0 && selected < first_row) --first_row; }
         else if (key == KEY_F(6)) sort_mode = (sort_mode + 1) % 3;
         else if (key == '/') prompt_filter();
