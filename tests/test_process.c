@@ -190,11 +190,27 @@ int main(void) {
     }
     cpu_process_snapshot_destroy(&fourth);
 
+    /* Thread view enumerates task IDs while retaining the process TGID. */
+    if (write_cmdline(root, 101) != 0 ||
+        write_thread(root, 100, 100, "worker (db)", 200, 100, 99999, 12, 3, 1000) != 0 ||
+        write_thread(root, 100, 102, "worker/IO", 40, 20, 22222, 0, 3, 1000) != 0 ||
+        write_thread(root, 100, 103, "worker/GC", 30, 10, 33333, 0, 3, 1000) != 0 ||
+        write_thread(root, 101, 101, "sleep worker", 20, 10, 54321, 2, 1, 1001) != 0)
+        return 1;
     options.include_threads = 1;
-    if (cpu_process_collect(context, &options, &fourth) == 0) {
-        fprintf(stderr, "reserved thread enumeration option was silently accepted\\n");
+    if (cpu_process_collect(context, &options, &fourth) != 0 ||
+        fourth.status != CPU_PROCESS_SNAPSHOT_OK || fourth.process_count != 4) {
+        fprintf(stderr, "thread enumeration failed: status=%d count=%lu\\n",
+                (int)fourth.status, (unsigned long)fourth.process_count);
         return 1;
     }
+    index = find_process(&fourth, 102);
+    if (index < 0 || fourth.processes[index].tgid != 100 ||
+        fourth.processes[index].pid != 102) {
+        fprintf(stderr, "TID/TGID identity was not preserved\\n");
+        return 1;
+    }
+    cpu_process_snapshot_destroy(&fourth);
     options.include_threads = 0;
 
     /* Mutating operations reject stale identities before touching the live PID. */
