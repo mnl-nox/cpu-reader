@@ -8,51 +8,69 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-\${{ github.workflow }}-\${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   core:
-    name: ${{ matrix.compiler }} / native
+    name: \${{ matrix.compiler }} / native + ncurses
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         compiler: [gcc, clang]
     env:
-      CC: ${{ matrix.compiler }}
+      CC: \${{ matrix.compiler }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Install compiler
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install monitor and test dependencies
+        run: sudo apt-get update && sudo apt-get install -y libncurses-dev python3
+      - name: Install Clang
         if: matrix.compiler == 'clang'
-        run: sudo apt-get update && sudo apt-get install -y clang
-      - name: Build and test
-        run: make test
+        run: sudo apt-get install -y clang
+      - name: Build, test and smoke-test
+        run: |
+          make test
+          make htop
+          python3 tests/test_htop_smoke.py
 
   quality:
-    name: ${{ matrix.check }}
+    name: \${{ matrix.check }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         check: [test-sanitize, test-security]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Run quality check
-        run: make ${{ matrix.check }}
+        run: make \${{ matrix.check }}
 
   arm64:
     name: gcc / arm64 runtime
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install ncurses and smoke-test dependencies
+        run: sudo apt-get update && sudo apt-get install -y libncurses-dev python3
       - name: Build and test
-        run: make test
+        run: |
+          make test
+          make htop
+          python3 tests/test_htop_smoke.py
       - name: Run benchmark (informational)
         run: make benchmark
 
   armv7-qemu:
     name: gcc / armv7 QEMU runtime
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Install ARMv7 toolchain and emulator
         run: sudo apt-get update && sudo apt-get install -y gcc-arm-linux-gnueabihf qemu-user
       - name: Cross-compile tests
@@ -65,24 +83,28 @@ jobs:
   static-analysis:
     name: cppcheck
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Install Cppcheck
         run: sudo apt-get update && sudo apt-get install -y cppcheck
-      - name: Analyze source and tests
+      - name: Analyze source, tests and frontends
         run: cppcheck --enable=warning,style,performance,portability --error-exitcode=1 --inline-suppr --std=c99 -Iinclude src tests examples bench
 
   deb-package:
     name: GTK4 Debian package
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - name: Install GTK4 and packaging dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-4-dev dpkg-dev desktop-file-utils xvfb
-      - name: Build desktop application and Debian package
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install GTK4, ncurses and packaging dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-4-dev libncurses-dev python3 dpkg-dev desktop-file-utils xvfb
+      - name: Build desktop application, terminal monitor and Debian package
         run: |
           make clean
           make test
+          make htop
+          python3 tests/test_htop_smoke.py
           make test-gtk
           make test-gtk-ui
           make package-deb
@@ -97,12 +119,12 @@ jobs:
           cpu-reader --version
           cpu-reader --help
           pkg-config --modversion cpu-reader
-          printf '#include <stdio.h>\n#include "cpu_diagnostics.h"\nint main(void) { cpu_diagnostic_report_t r; cpu_error_info_t e; return cpu_get_diagnostic_report(&r, &e); }\n' > /tmp/cpu-reader-consumer.c
+          printf '#include <stdio.h>\\n#include "cpu_diagnostics.h"\\nint main(void) { cpu_diagnostic_report_t r; cpu_error_info_t e; return cpu_get_diagnostic_report(&r, &e); }\\n' > /tmp/cpu-reader-consumer.c
           cc $(pkg-config --cflags cpu-reader) /tmp/cpu-reader-consumer.c $(pkg-config --libs cpu-reader) -o /tmp/cpu-reader-consumer
           /tmp/cpu-reader-consumer
           sh tests/test_gtk_ui.sh cpu-reader
       - name: Upload Debian package artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cpu-reader-deb
           path: build/cpu-reader_*.deb
