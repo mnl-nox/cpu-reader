@@ -489,6 +489,7 @@ Criar/expandir `doc/design.md` com seções: Visão, Componentes, Padrões, Trad
 | ADR-0012 | RFs Consolidadas | PROPOSTO | 2026-09-04 | MÉDIA |
 | ADR-0013 | Design Estruturado | PROPOSTO | 2026-09-04 | BAIXA |
 | ADR-0014 | Separação de módulos | ACEITO | 2026-10-08 | MÉDIA |
+| ADR-0016 | API versionada de telemetria avançada | ACEITO | 2026-12-10 | ALTA |
 | ADR-0015 | Revisão final da API de erros explícitos | PROPOSTO | 2026-10-08 | MÉDIA |
 
 ---
@@ -512,6 +513,22 @@ foi adicionada uma camada de plugins sem necessidade demonstrada.
 
 **Validação:** GCC/Clang, sanitizers, hardening e runtime ARM64 no CI; benchmark
 local informativo sem limiar rígido.
+
+---
+
+## ADR-0016: Contrato versionado para telemetria avançada do sistema
+
+**Status:** ACEITO — API beta implementada e validada.
+
+**Contexto:** O CPU Reader precisa evoluir de métricas agregadas de CPU para telemetria por domínio (CPU lógica, memória/swap/PSI, rede e I/O de bloco). Adicionar campos às estruturas legadas pode quebrar ABI; misturar parsing e apresentação cria dependência dos frontends em interfaces internas do kernel.
+
+**Decisão:** Introduzir cabeçalho público dedicado, snapshots versionados, estado e proveniência por métrica, timestamp monotônico, contextos explícitos para deltas, ownership documentado e coletores independentes. Preservar integralmente os símbolos e layouts legados. A implementação beta está em include/cpu_system_telemetry.h e src/cpu_system_telemetry.c; a especificação normativa está em [telemetry-api-design.md](telemetry-api-design.md).
+
+**Segurança:** Coleta somente leitura, sem shell ou elevação de privilégio; limites estritos de parsing/alocação; ausência e falha nunca representadas como zero; não associar sensores package-level a núcleos sem evidência do kernel.
+
+**Consequências:** API aditiva e consumível por ncurses/GTK sem parsing duplicado de métricas de sistema; snapshots parciais; testes com fixtures e manutenção explícita de estado para taxas. A primeira versão usa arrays fixos limitados e contexto caller-owned para evitar alocação implícita e simplificar ownership; essa decisão aumenta o tamanho das estruturas e deverá ser reavaliada antes de declarar ABI estável.
+
+**Validação:** testes determinísticos de fixtures, GCC/Clang, ASan/UBSan, hardening, Cppcheck, monitor ncurses via PTY, GTK4 Debian package/consumer, ARM64, ARMv7/QEMU e auditoria Ubuntu/Fedora/Alpine. Evidência final registrada na PR #57.
 
 ---
 

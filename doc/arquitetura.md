@@ -21,11 +21,12 @@ legada enquanto permanece compilável em modo C99.
 - **Telemetria — `src/cpu_telemetry.c`:** encapsula leitura de temperatura
   (`sysfs` térmico ou override), clock atual (`cpufreq` com fallback para
   `cpu MHz`) e processos executáveis via `/proc/loadavg`.
+- **Telemetria de sistema — `include/cpu_system_telemetry.h` e `src/cpu_system_telemetry.c`:** snapshot versionado com CPU lógica, frequência por CPU quando exportada, temperatura CPU/package, RAM/swap, PSI, rede e I/O de bloco. Usa arrays fixos limitados e contexto caller-owned para deltas.
 - **Uso — `src/cpu_usage.c`:** lê os oito primeiros contadores agregados da
   linha `cpu` em `/proc/stat`, valida todos os tokens adicionais e calcula o
   delta entre amostras por contexto.
 - **Frontend terminal básico — examples/monitor.c:** interface ncurses; consome a API pública e libera cada snapshot.
-- **Monitor interativo de processos — examples/htop.c:** frontend experimental ncurses que lê /proc diretamente para inventário de processos, memória e sinais. Ainda não consome uma API pública de processos; essa duplicação de parsing é dívida técnica explicitada em doc/engineering-reference.md.
+- **Monitor interativo de processos — examples/htop.c:** frontend ncurses que consome a API pública de telemetria para CPU, memória, swap, temperatura, PSI, rede e I/O de bloco. Continua lendo /proc diretamente apenas para inventário de processos e métricas específicas por processo; a migração para uma API pública de processos pertence ao item 2.
 - **Frontend desktop — `examples/gtk_monitor.c`:** dashboard GTK4 que atualiza as métricas periodicamente.
 - **Pacote Debian — `packaging/` e alvo `make package-deb`:** executável, launcher, ícone e metadados AppStream.
 - **Site e manual — `site/` e `wiki/`:** guia de instalação, tutorial ilustrado e referência técnica.
@@ -44,6 +45,7 @@ legada enquanto permanece compilável em modo C99.
   não fornece ambos os IDs, zero significa **desconhecido**, não zero núcleos.
 - `current_frequency_mhz` é uma observação atual; não significa frequência base.
   Frequência e temperatura são opcionais e usam `-1.0f` quando indisponíveis.
+- A API de telemetria avançada usa status por domínio/elemento, timestamp monotônico e contextos independentes; consulte `wiki/System-Telemetry-API.md` para ownership, limites e semântica.
 - A primeira chamada a um contexto de uso estabelece a referência e retorna
   `0.0f`. Chamadas subsequentes retornam o percentual derivado dos deltas.
 - A API legada de erro (`cpu_get_last_error*`) armazena o último diagnóstico

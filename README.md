@@ -39,14 +39,15 @@ The core library does not depend on ncurses or GTK4.
 - Aggregate CPU utilization derived from successive /proc/stat samples.
 - Optional temperature and current-frequency observations, depending on kernel interfaces and drivers.
 - Diagnostic reports with explicit per-metric status, error information and source metadata where available.
+- Experimental system telemetry API for per-logical-CPU usage, CPU/package temperature, per-CPU frequency when exposed, RAM/swap, PSI, load average/runnable task counts, per-interface network counters/rates and per-block-device I/O counters/rates. The API is in active validation and has fixed bounded snapshot arrays.
 - Independent sampling contexts and documented ownership/concurrency contracts.
 - Functional, platform and concurrency tests, sanitizer/hardening targets and Debian packaging.
 
 ### Experimental process monitor
 
-The examples/htop.c frontend reads /proc directly and provides a live process table with PID, PPID, user, state, CPU%, memory%, RSS and command line. It supports filtering, sorting and confirmed SIGTERM.
+The examples/htop.c frontend uses the public system telemetry API for per-logical-CPU usage, RAM/swap, CPU temperature, PSI, network rates and block I/O, while reading /proc directly for the process inventory. It provides PID, PPID, user, state, CPU%, memory%, RSS and command line, with filtering, sorting and confirmed SIGTERM.
 
-This frontend is **not yet backed by a public process-telemetry API** and is not full feature parity with htop. Process tree, thread view, per-core graphs, I/O rates, configurable columns and deterministic procfs fixtures remain planned work. See the [engineering comparison](doc/engineering-reference.md).
+This frontend is **not yet backed by a public process-telemetry API** and is not full feature parity with htop. Process tree, thread view, configurable columns and a public process-telemetry API remain planned work. See the [engineering comparison](doc/engineering-reference.md).
 
 ## Quick start
 
@@ -161,6 +162,8 @@ The library distinguishes valid values, baseline, unavailable metrics and errors
 - [Architecture and contracts](doc/arquitetura.md)
 - [Open Source engineering comparison](doc/engineering-reference.md)
 - [System telemetry roadmap](doc/system-telemetry-roadmap.md)
+- [System telemetry C API](wiki/System-Telemetry-API.md)
+- [System telemetry API design](doc/telemetry-api-design.md) (contracts, units and implementation decisions)
 - [Functional requirements](doc/requerimentos.md)
 - [Non-functional requirements](doc/requisitos-nao-funcionais.md)
 - [Architecture decision records](doc/architecture-decision-records.md)
@@ -170,6 +173,7 @@ The library distinguishes valid values, baseline, unavailable metrics and errors
 - [CI/CD security model](doc/ci-cd-security.md)
 - [C API](wiki/API.md)
 - [Diagnostic API](wiki/Diagnostic-API.md)
+- [System telemetry API](wiki/System-Telemetry-API.md)
 - [FAQ](wiki/FAQ.md)
 - [Changelog](CHANGELOG.md)
 - [Release policy](RELEASING.md)

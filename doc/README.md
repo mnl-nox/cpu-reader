@@ -10,6 +10,7 @@ Este índice organiza a documentação por tarefa e identifica a fonte de verdad
 - [Perguntas frequentes (Q&A)](../wiki/FAQ.md) — questões comuns de uso e limitações.
 - [Referência da API C](../wiki/API.md) — funções, ownership e concorrência.
 - [API de diagnóstico](../wiki/Diagnostic-API.md) — estados, erros e proveniência.
+- [API de telemetria do sistema](../wiki/System-Telemetry-API.md) — snapshots, CPU lógica, RAM, PSI, rede e I/O de bloco.
 - [Guia de QA, validação e relatórios](qa-and-reporting.md) — como testar e registrar evidências.
 
 ## Especificação técnica
@@ -18,6 +19,7 @@ Este índice organiza a documentação por tarefa e identifica a fonte de verdad
 - [Comparação Open Source e práticas de engenharia](engineering-reference.md)
 - [Modelo de segurança CI/CD](ci-cd-security.md)
 - [Roadmap de telemetria de sistema](system-telemetry-roadmap.md)
+- [Contrato proposto da API de telemetria](telemetry-api-design.md) — proposta em revisão; ainda não implementada.
 - [Requisitos funcionais](requerimentos.md)
 - [Requisitos não funcionais](requisitos-nao-funcionais.md)
 - [Registros de decisões arquiteturais (ADRs)](architecture-decision-records.md)

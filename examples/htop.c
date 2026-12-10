@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include <ncurses.h>
+#include "cpu_system_telemetry.h"
 #include <dirent.h>
 #include <ctype.h>
 #include <errno.h>
@@ -44,14 +45,14 @@ typedef struct {
 static ProcSample sample_cache[SAMPLE_CACHE_SIZE];
 static size_t sample_cursor;
 static long online_cpus = 1;
-static long mem_total_kb;
-static long mem_available_kb;
-static long swap_total_kb;
-static long swap_free_kb;
+static unsigned long long mem_total_kb;
 static int sort_mode;
 static int selected;
 static int first_row;
 static char filter_text[96];
+static cpu_system_context_t system_context;
+static cpu_system_options_t system_options;
+static cpu_system_snapshot_t system_snapshot;
 
 static void hline_at(int y, int width);
 
@@ -74,17 +75,11 @@ static int read_cpu_total(unsigned long long *out)
 
 static void read_memory(void)
 {
-    FILE *f = fopen("/proc/meminfo", "r");
-    char line[256];
-    mem_total_kb = mem_available_kb = swap_total_kb = swap_free_kb = 0;
-    if (!f) return;
-    while (fgets(line, sizeof(line), f)) {
-        if (sscanf(line, "MemTotal: %ld kB", &mem_total_kb) == 1) continue;
-        if (sscanf(line, "MemAvailable: %ld kB", &mem_available_kb) == 1) continue;
-        if (sscanf(line, "SwapTotal: %ld kB", &swap_total_kb) == 1) continue;
-        if (sscanf(line, "SwapFree: %ld kB", &swap_free_kb) == 1) continue;
-    }
-    fclose(f);
+    if (system_snapshot.memory.metric.status == CPU_TELEMETRY_OK ||
+        system_snapshot.memory.metric.status == CPU_TELEMETRY_PARTIAL)
+        mem_total_kb = system_snapshot.memory.total_bytes / 1024ULL;
+    else
+        mem_total_kb = 0;
 }
 
 static double update_process_sample(pid_t pid, unsigned long long starttime,
@@ -241,6 +236,7 @@ static void collect(void)
     unsigned long long total = 0;
     int total_valid = read_cpu_total(&total) == 0;
     size_t n = 0;
+    (void)cpu_system_collect(&system_context, &system_options, &system_snapshot);
     read_memory();
     if (!dir) return;
     while ((entry = readdir(dir)) != NULL && n < MAX_ROWS) {
@@ -266,47 +262,136 @@ static int matches(const Proc *p)
            strstr(pid, filter_text);
 }
 
+static void format_rate(double bytes_per_second, char *out, size_t size)
+{
+    const char *units[] = {"B/s", "KiB/s", "MiB/s", "GiB/s"};
+    int unit = 0;
+    while (bytes_per_second >= 1024.0 && unit < 3) {
+        bytes_per_second /= 1024.0;
+        ++unit;
+    }
+    snprintf(out, size, "%.1f %s", bytes_per_second, units[unit]);
+}
+
 static void draw(void)
 {
-    int h, w, y = 7, visible, index = 0, shown = 0;
-    double load1 = 0, load5 = 0, load15 = 0;
-    FILE *f;
-    char line[128];
-    unsigned long long total = 0;
+    int h, w, y = 9, visible, index = 0, shown = 0;
+    double load1 = system_snapshot.load.average_1m;
+    double load5 = system_snapshot.load.average_5m;
+    double load15 = system_snapshot.load.average_15m;
+    double net_rx = 0, net_tx = 0, disk_read = 0, disk_write = 0;
+    char cpu_line[1024], net_rx_text[32], net_tx_text[32];
+    char disk_read_text[32], disk_write_text[32];
+    size_t i, used = 0;
     getmaxyx(stdscr, h, w);
     erase();
-    f = fopen("/proc/loadavg", "r");
-    if (f) { if (fgets(line, sizeof(line), f)) sscanf(line, "%lf %lf %lf", &load1, &load5, &load15); fclose(f); }
-    (void)read_cpu_total(&total);
     mvprintw(0, 0, "CPU READER PRO  |  Linux process monitor");
-    mvprintw(1, 0, "CPU ticks: %llu  Load: %.2f %.2f %.2f  Processes: %lu",
-             total, load1, load5, load15, (unsigned long)row_count);
-    mvprintw(2, 0, "Sort: %s  Filter: %s", sort_mode == 1 ? "MEM" : sort_mode == 2 ? "PID" : "CPU",
+    if (system_snapshot.cpu_metric.status == CPU_TELEMETRY_OK &&
+        system_snapshot.load.metric.status == CPU_TELEMETRY_OK)
+        mvprintw(1, 0, "CPU: %.1f%%  Load: %.2f %.2f %.2f  Processes: %lu",
+                 system_snapshot.cpu_metric.value, load1, load5, load15,
+                 (unsigned long)row_count);
+    else if (system_snapshot.cpu_metric.status == CPU_TELEMETRY_OK)
+        mvprintw(1, 0, "CPU: %.1f%%  Load: unavailable  Processes: %lu",
+                 system_snapshot.cpu_metric.value, (unsigned long)row_count);
+    else
+        mvprintw(1, 0, "CPU: baseline/unavailable  Load: unavailable  Processes: %lu",
+                 (unsigned long)row_count);
+    mvprintw(2, 0, "Sort: %s  Filter: %s",
+             sort_mode == 1 ? "MEM" : sort_mode == 2 ? "PID" : "CPU",
              filter_text[0] ? filter_text : "(none)");
-    if (mem_total_kb > 0 && mem_available_kb > 0 && mem_available_kb <= mem_total_kb) {
-        if (swap_total_kb > 0 && swap_free_kb <= swap_total_kb)
-            mvprintw(3, 0, "RAM: %.1f/%.1f GiB usados (%.1f%%)  Swap: %.1f/%.1f GiB",
-                     (double)(mem_total_kb - mem_available_kb) / 1048576.0,
-                     (double)mem_total_kb / 1048576.0,
-                     100.0 * (double)(mem_total_kb - mem_available_kb) / (double)mem_total_kb,
-                     (double)(swap_total_kb - swap_free_kb) / 1048576.0,
-                     (double)swap_total_kb / 1048576.0);
+    if (system_snapshot.memory.metric.status == CPU_TELEMETRY_OK ||
+        system_snapshot.memory.metric.status == CPU_TELEMETRY_PARTIAL) {
+        char ram_bar[11], swap_bar[11];
+        int ram_fill = (int)(system_snapshot.memory.used_percent / 10.0);
+        int swap_fill = system_snapshot.swap.metric.status == CPU_TELEMETRY_OK
+                            ? (int)(system_snapshot.swap.used_percent / 10.0) : 0;
+        size_t k;
+        if (ram_fill < 0) ram_fill = 0;
+        if (ram_fill > 10) ram_fill = 10;
+        if (swap_fill < 0) swap_fill = 0;
+        if (swap_fill > 10) swap_fill = 10;
+        for (k = 0; k < 10; ++k) {
+            ram_bar[k] = k < (size_t)ram_fill ? '=' : '.';
+            swap_bar[k] = k < (size_t)swap_fill ? '=' : '.';
+        }
+        ram_bar[10] = '\0'; swap_bar[10] = '\0';
+        if (system_snapshot.swap.metric.status == CPU_TELEMETRY_OK)
+            mvprintw(3, 0, "RAM [%s] %5.1f%%  Swap [%s] %5.1f%%",
+                     ram_bar, system_snapshot.memory.used_percent,
+                     swap_bar, system_snapshot.swap.used_percent);
         else
-            mvprintw(3, 0, "RAM: %.1f/%.1f GiB usados (%.1f%%)  Swap: indisponível",
-                     (double)(mem_total_kb - mem_available_kb) / 1048576.0,
-                     (double)mem_total_kb / 1048576.0,
-                     100.0 * (double)(mem_total_kb - mem_available_kb) / (double)mem_total_kb);
+            mvprintw(3, 0, "RAM [%s] %5.1f%%  Swap unavailable",
+                     ram_bar, system_snapshot.memory.used_percent);
+    } else {
+        mvprintw(3, 0, "RAM unavailable  Swap unavailable");
     }
-    mvprintw(5, 0, "%-7s %-8s %1s %6s %6s %8s %7s %s",
+
+    cpu_line[0] = '\0';
+    used = (size_t)snprintf(cpu_line, sizeof(cpu_line), "Per-CPU:");
+    for (i = 0; i < system_snapshot.cpu_count && used < sizeof(cpu_line); ++i) {
+        int written;
+        char bar[11];
+        size_t k;
+        if (system_snapshot.cpus[i].usage.status == CPU_TELEMETRY_OK) {
+            int fill = (int)(system_snapshot.cpus[i].usage.value / 10.0);
+            if (fill < 0) fill = 0;
+            if (fill > 10) fill = 10;
+            for (k = 0; k < 10; ++k) bar[k] = k < (size_t)fill ? '=' : '.';
+            bar[10] = '\0';
+            written = snprintf(cpu_line + used, sizeof(cpu_line) - used,
+                               " CPU%u [%s] %3.0f%%", system_snapshot.cpus[i].id,
+                               bar, system_snapshot.cpus[i].usage.value);
+        } else {
+            for (k = 0; k < 10; ++k) bar[k] = '.';
+            bar[10] = '\0';
+            written = snprintf(cpu_line + used, sizeof(cpu_line) - used,
+                               " CPU%u [%s] --", system_snapshot.cpus[i].id, bar);
+        }
+        if (written < 0 || (size_t)written >= sizeof(cpu_line) - used) break;
+        used += (size_t)written;
+    }
+    mvaddnstr(4, 0, cpu_line, w > 1 ? w - 1 : 0);
+
+    for (i = 0; i < system_snapshot.network_count; ++i) {
+        net_rx += system_snapshot.network[i].rx_bytes_per_second;
+        net_tx += system_snapshot.network[i].tx_bytes_per_second;
+    }
+    for (i = 0; i < system_snapshot.block_count; ++i) {
+        disk_read += system_snapshot.blocks[i].read_bytes_per_second;
+        disk_write += system_snapshot.blocks[i].written_bytes_per_second;
+    }
+    format_rate(net_rx, net_rx_text, sizeof(net_rx_text));
+    format_rate(net_tx, net_tx_text, sizeof(net_tx_text));
+    format_rate(disk_read, disk_read_text, sizeof(disk_read_text));
+    format_rate(disk_write, disk_write_text, sizeof(disk_write_text));
+    if (system_snapshot.temperature.status == CPU_TELEMETRY_OK)
+        mvprintw(5, 0, "Temp: %.1f C  Net RX/TX: %s / %s  Block R/W: %s / %s",
+                 system_snapshot.temperature.value, net_rx_text, net_tx_text,
+                 disk_read_text, disk_write_text);
+    else
+        mvprintw(5, 0, "Temp: unavailable  Net RX/TX: %s / %s  Block R/W: %s / %s",
+                 net_rx_text, net_tx_text, disk_read_text, disk_write_text);
+
+    if (system_snapshot.psi_cpu.metric.status == CPU_TELEMETRY_OK &&
+        system_snapshot.psi_memory.metric.status == CPU_TELEMETRY_OK &&
+        system_snapshot.psi_io.metric.status == CPU_TELEMETRY_OK)
+        mvprintw(6, 0, "PSI avg10 CPU %.2f%%  MEM %.2f%%  IO %.2f%%",
+                 system_snapshot.psi_cpu.avg10, system_snapshot.psi_memory.avg10,
+                 system_snapshot.psi_io.avg10);
+    else
+        mvprintw(6, 0, "PSI: indisponível ou parcialmente suportado pelo kernel");
+
+    mvprintw(7, 0, "%-7s %-8s %1s %6s %6s %8s %7s %s",
              "PID", "USER", "S", "CPU%", "MEM%", "RSS(MB)", "PPID", "COMMAND");
-    hline_at(6, w);
-    visible = h - 10;
+    hline_at(8, w);
+    visible = h - 12;
     if (visible < 1) visible = 1;
-    for (size_t i = 0; i < row_count && y < h - 3; ++i) {
+    for (i = 0; i < row_count && y < h - 3; ++i) {
         if (!matches(&rows[i])) continue;
         if (index++ < first_row) continue;
         if (shown >= visible) break;
-        y = 7 + shown;
+        y = 9 + shown;
         if (index - 1 == selected) attron(A_REVERSE);
         mvprintw(y, 0, "%-7ld %-8.8s %1c %6.1f %6.1f %8.1f %7ld ",
                  (long)rows[i].pid, rows[i].user, rows[i].state,
@@ -390,6 +475,8 @@ static void terminate_selected(void)
 
 int main(void)
 {
+    (void)cpu_system_context_init(&system_context);
+    cpu_system_options_init(&system_options);
     online_cpus = sysconf(_SC_NPROCESSORS_ONLN);
     if (online_cpus < 1) online_cpus = 1;
     initscr(); cbreak(); noecho(); keypad(stdscr, TRUE); curs_set(0);
@@ -401,12 +488,13 @@ int main(void)
         draw();
         key = getch();
         if (key == 'q' || key == KEY_F(10)) break;
-        if (key == KEY_DOWN) { ++selected; if (selected >= first_row + LINES - 10) ++first_row; }
+        if (key == KEY_DOWN) { ++selected; if (selected >= first_row + LINES - 12) ++first_row; }
         else if (key == KEY_UP) { if (selected > 0) --selected; if (first_row > 0 && selected < first_row) --first_row; }
         else if (key == KEY_F(6)) sort_mode = (sort_mode + 1) % 3;
         else if (key == '/') prompt_filter();
         else if (key == KEY_F(9)) terminate_selected();
     }
     endwin();
+    cpu_system_context_cleanup(&system_context);
     return 0;
 }

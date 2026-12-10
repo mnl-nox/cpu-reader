@@ -8,7 +8,7 @@ SECURITY_LDFLAGS ?= -Wl,-z,relro,-z,now -pie
 
 LIBRARY = libcpu.a
 CORE_OBJECT = build/cpu.o
-CORE_OBJECTS = build/cpu.o build/cpu_info.o build/cpu_telemetry.o build/cpu_usage.o build/cpu_diagnostics.o
+CORE_OBJECTS = build/cpu.o build/cpu_info.o build/cpu_telemetry.o build/cpu_usage.o build/cpu_diagnostics.o build/cpu_system_telemetry.o
 MONITOR = build/cpu-monitor
 HTOP_MONITOR = build/cpu-reader-htop
 GTK_APP = build/cpu-reader-gtk
@@ -19,7 +19,7 @@ PACKAGE_VERSION ?= 0.1.0+git$(shell git rev-parse --short HEAD 2>/dev/null || ec
 DEB_PACKAGE = build/cpu-reader_$(PACKAGE_VERSION)_$(DEB_ARCH).deb
 DEB_ROOT = build/deb-root
 
-.PHONY: all core monitor htop gtk-monitor test test-diagnostics test-gtk test-gtk-ui package-deb test-portable test-sanitize test-security \
+.PHONY: all core monitor htop gtk-monitor test test-diagnostics test-system-telemetry test-gtk test-gtk-ui package-deb test-portable test-sanitize test-security \
 	telemetry benchmark clean
 
 all: core monitor
@@ -48,13 +48,14 @@ $(GTK_APP): examples/gtk_monitor.c $(LIBRARY)
 	@mkdir -p build
 	$(CC) $(CFLAGS) $(GTK_CFLAGS) -DAPP_VERSION=\"$(PACKAGE_VERSION)\" -o $@ $< -L. -lcpu $(GTK_LIBS) $(LDFLAGS)
 
-$(DEB_PACKAGE): $(GTK_APP) libcpu.a include/cpu.h include/cpu_diagnostics.h packaging/cpu-reader.pc.in packaging/debian/cpu-reader.desktop packaging/icons/cpu-reader.svg packaging/metainfo/io.github.mnl_nox.CPUReader.metainfo.xml README.md LICENSE
+$(DEB_PACKAGE): $(GTK_APP) libcpu.a include/cpu.h include/cpu_diagnostics.h include/cpu_system_telemetry.h packaging/cpu-reader.pc.in packaging/debian/cpu-reader.desktop packaging/icons/cpu-reader.svg packaging/metainfo/io.github.mnl_nox.CPUReader.metainfo.xml README.md LICENSE
 	@command -v dpkg-deb >/dev/null || { echo "dpkg-deb is required to build Debian packages." >&2; exit 1; }
 	rm -rf $(DEB_ROOT)
 	install -Dm755 $(GTK_APP) $(DEB_ROOT)/usr/bin/cpu-reader
 	install -Dm644 libcpu.a $(DEB_ROOT)/usr/lib/$(shell dpkg-architecture -qDEB_HOST_MULTIARCH)/libcpu.a
 	install -Dm644 include/cpu.h $(DEB_ROOT)/usr/include/cpu-reader/cpu.h
 	install -Dm644 include/cpu_diagnostics.h $(DEB_ROOT)/usr/include/cpu-reader/cpu_diagnostics.h
+	install -Dm644 include/cpu_system_telemetry.h $(DEB_ROOT)/usr/include/cpu-reader/cpu_system_telemetry.h
 	install -Dm644 packaging/cpu-reader.pc.in $(DEB_ROOT)/usr/lib/$(shell dpkg-architecture -qDEB_HOST_MULTIARCH)/pkgconfig/cpu-reader.pc.in
 	sed -e 's|@VERSION@|$(PACKAGE_VERSION)|g' -e 's|@MULTIARCH@|$(shell dpkg-architecture -qDEB_HOST_MULTIARCH)|g' $(DEB_ROOT)/usr/lib/$(shell dpkg-architecture -qDEB_HOST_MULTIARCH)/pkgconfig/cpu-reader.pc.in > $(DEB_ROOT)/usr/lib/$(shell dpkg-architecture -qDEB_HOST_MULTIARCH)/pkgconfig/cpu-reader.pc
 	rm $(DEB_ROOT)/usr/lib/$(shell dpkg-architecture -qDEB_HOST_MULTIARCH)/pkgconfig/cpu-reader.pc.in
@@ -82,18 +83,22 @@ $(MONITOR): examples/monitor.c $(LIBRARY)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $< -L. -lcpu -lncurses $(LDFLAGS)
 
-$(HTOP_MONITOR): examples/htop.c
+$(HTOP_MONITOR): examples/htop.c $(LIBRARY) include/cpu_system_telemetry.h
 	@mkdir -p build
-	$(CC) $(CFLAGS) -D_DEFAULT_SOURCE -o $@ $< -lncurses $(LDFLAGS)
+	$(CC) $(CFLAGS) -D_DEFAULT_SOURCE -o $@ $< -L. -lcpu -lncurses $(LDFLAGS)
 
-test: build/test_cpu build/test_platform build/test_diagnostics build/test_concurrency
+test: build/test_cpu build/test_platform build/test_diagnostics build/test_concurrency build/test_system_telemetry
 	./build/test_cpu
 	./build/test_platform
 	./build/test_diagnostics
 	./build/test_concurrency
+	./build/test_system_telemetry
 
 test-diagnostics: build/test_diagnostics
 	./build/test_diagnostics
+
+test-system-telemetry: build/test_system_telemetry
+	./build/test_system_telemetry
 
 test-portable:
 	$(MAKE) clean
@@ -160,3 +165,11 @@ build/test_diagnostics: tests/test_diagnostics.c $(LIBRARY)
 build/test_concurrency: tests/test_concurrency.c $(LIBRARY)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $< -L. -lcpu $(LDFLAGS) -pthread
+
+build/cpu_system_telemetry.o: src/cpu_system_telemetry.c include/cpu_system_telemetry.h
+	@mkdir -p build
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+build/test_system_telemetry: tests/test_system_telemetry.c $(LIBRARY)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o $@ $< -L. -lcpu $(LDFLAGS)
