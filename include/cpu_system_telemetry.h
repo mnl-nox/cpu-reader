@@ -36,6 +36,7 @@ typedef struct {
     cpu_telemetry_status_t status;
     cpu_telemetry_unit_t unit;
     uint64_t timestamp_ns;
+    double value;
     int error_code;
     char source[128];
     char message[160];
@@ -96,6 +97,7 @@ typedef struct {
     cpu_telemetry_metric_t cpu_metric;
     size_t cpu_count;
     cpu_telemetry_cpu_t cpus[CPU_TELEMETRY_MAX_CPUS];
+    cpu_telemetry_metric_t temperature;
     cpu_telemetry_memory_t memory;
     cpu_telemetry_swap_t swap;
     cpu_telemetry_psi_t psi_cpu;
