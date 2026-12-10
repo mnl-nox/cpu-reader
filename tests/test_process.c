@@ -107,7 +107,7 @@ int main(void) {
         const cpu_process_entry_t *p = &first.processes[index];
         if (strcmp(p->name, "worker (db)") != 0 || p->ppid != 1 ||
             p->uid != 1000 || p->thread_count != 3 || p->state != 'R' ||
-            p->starttime_ticks != 12345 || p->rss_bytes != 40960 ||
+            p->starttime_ticks != 12345 || p->rss_bytes != (uint64_t)10 * (uint64_t)sysconf(_SC_PAGESIZE) ||
             p->virtual_bytes != 1048576 || p->cpu_status != CPU_PROCESS_METRIC_BASELINE ||
             strcmp(p->command, "worker --flag value") != 0 ||
             p->memory_status != CPU_PROCESS_METRIC_OK) {
