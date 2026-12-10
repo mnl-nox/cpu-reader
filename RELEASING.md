@@ -31,7 +31,7 @@ The GitHub Actions release workflow repeats the functional tests, terminal PTY s
 
 ## Automatic stable version tags
 
-The Create version tag workflow is triggered only after either the Continuous integration or Linux distribution audit workflow completes on main. It verifies that **both workflows passed for the exact same commit SHA** before creating a tag.
+The Create version tag workflow starts on each push to main, then waits for Continuous integration and Linux distribution audit to complete successfully for the exact same commit SHA. If either required workflow fails or times out, no tag is created.
 
 Conventional commit subjects determine the bump:
 - feat: creates a MINOR bump and resets PATCH to zero.
