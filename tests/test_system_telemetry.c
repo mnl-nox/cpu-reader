@@ -69,7 +69,7 @@ int main(void) {
         snprintf(cpufreq_dir,sizeof(cpufreq_dir),"%s/cpufreq",cpu_dir);
         if (mkdir(cpufreq_dir,0700) != 0) return 1;
         snprintf(freq_path,sizeof(freq_path),"%s/scaling_cur_freq",cpufreq_dir);
-        if (write_text(freq_path,"2500000\\n") != 0) return 1;
+        if (write_text(freq_path,"2500000\n") != 0) return 1;
     }
     if (cpu_system_context_init(&context) != 0) return 1;
     {
