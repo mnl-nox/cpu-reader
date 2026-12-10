@@ -312,7 +312,7 @@ static void draw(void)
     mvprintw(2, 0, "Sort: %s  Filter: %s",
              sort_mode == 1 ? "MEM" : sort_mode == 2 ? "PID" : "CPU",
              filter_text[0] ? filter_text : "(none)");
-    if (mem_total_kb > 0 && mem_available_kb >= 0 && mem_available_kb <= mem_total_kb) {
+    if (mem_total_kb > 0 && mem_available_kb <= mem_total_kb) {
         if (swap_total_kb > 0 && swap_free_kb <= swap_total_kb)
             mvprintw(3, 0, "RAM: %.1f/%.1f GiB used (%.1f%%)  Swap: %.1f/%.1f GiB",
                      (double)(mem_total_kb - mem_available_kb) / 1048576.0,
