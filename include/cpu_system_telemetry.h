@@ -103,7 +103,7 @@ typedef struct {
     cpu_telemetry_psi_t psi_cpu;
     cpu_telemetry_psi_t psi_memory;
     cpu_telemetry_psi_t psi_io;
-    size_t network_count;
+    cpu_telemetry_metric_t network_metric;\n    cpu_telemetry_metric_t block_metric;\n    size_t network_count;
     cpu_telemetry_network_t network[CPU_TELEMETRY_MAX_INTERFACES];
     size_t block_count;
     cpu_telemetry_block_t blocks[CPU_TELEMETRY_MAX_BLOCK_DEVICES];
