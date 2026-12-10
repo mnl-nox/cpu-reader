@@ -259,7 +259,7 @@ static int find_net_previous(const cpu_system_context_t *ctx,const char *name,ui
 
 static void read_network_domain(cpu_system_context_t *ctx,const cpu_system_options_t *opt,cpu_system_snapshot_t *s,uint64_t stamp) {
     FILE *f=fopen(env_path("CPU_READER_NET_DEV_PATH","/proc/net/dev"),"r"); char line[512];
-    if(!f){return;}
+    if(!f){metric_set(&s->network_metric,CPU_TELEMETRY_UNAVAILABLE,CPU_TELEMETRY_UNIT_BYTES_PER_SECOND,stamp,"/proc/net/dev",strerror(errno));return;}
     (void)fgets(line,sizeof(line),f); (void)fgets(line,sizeof(line),f);
     while(fgets(line,sizeof(line),f)) {
         char *colon=strchr(line,':'), name[CPU_TELEMETRY_NAME_MAX]; unsigned long long rx,tx,discard[14];
@@ -279,6 +279,7 @@ static void read_network_domain(cpu_system_context_t *ctx,const cpu_system_optio
         } else metric_set(&v->metric,CPU_TELEMETRY_BASELINE,CPU_TELEMETRY_UNIT_BYTES_PER_SECOND,stamp,"/proc/net/dev","baseline, interface reset, or interface newly observed");
     }
     fclose(f);
+    metric_set(&s->network_metric, s->network_count ? CPU_TELEMETRY_OK : CPU_TELEMETRY_UNAVAILABLE, CPU_TELEMETRY_UNIT_BYTES_PER_SECOND, stamp, "/proc/net/dev", s->network_count ? "" : "no network interfaces found");
 }
 
 static int find_block_previous(const cpu_system_context_t *ctx,const char *name,uint64_t *r,uint64_t *w) {
@@ -287,7 +288,7 @@ static int find_block_previous(const cpu_system_context_t *ctx,const char *name,
 
 static void read_block_domain(cpu_system_context_t *ctx,cpu_system_snapshot_t *s,uint64_t stamp) {
     FILE *f=fopen(env_path("CPU_READER_DISKSTATS_PATH","/proc/diskstats"),"r"); char line[512];
-    if(!f) return;
+    if(!f){metric_set(&s->block_metric,CPU_TELEMETRY_UNAVAILABLE,CPU_TELEMETRY_UNIT_BYTES_PER_SECOND,stamp,"/proc/diskstats",strerror(errno));return;}
     while(fgets(line,sizeof(line),f)) {
         unsigned int major,minor; char name[CPU_TELEMETRY_NAME_MAX];
         unsigned long long reads, sectors_read, writes, sectors_written, rest[8];
@@ -308,6 +309,7 @@ static void read_block_domain(cpu_system_context_t *ctx,cpu_system_snapshot_t *s
         } else metric_set(&v->metric,CPU_TELEMETRY_BASELINE,CPU_TELEMETRY_UNIT_BYTES_PER_SECOND,stamp,"/proc/diskstats","baseline, device reset, or device newly observed");
     }
     fclose(f);
+    metric_set(&s->block_metric, s->block_count ? CPU_TELEMETRY_OK : CPU_TELEMETRY_UNAVAILABLE, CPU_TELEMETRY_UNIT_BYTES_PER_SECOND, stamp, "/proc/diskstats", s->block_count ? "" : "no block devices found");
 }
 
 static void save_context(cpu_system_context_t *ctx,const cpu_system_snapshot_t *s,uint64_t stamp,int include_loopback) {
