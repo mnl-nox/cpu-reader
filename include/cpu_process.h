@@ -66,7 +66,7 @@ typedef struct {
 typedef struct {
     size_t max_processes;
     int read_command_line;
-    int include_threads; /* Reserved; non-zero is rejected until thread enumeration is delivered. */
+    int include_threads; /* Enumerate each TID; pid is TID and tgid is its leader. */
 } cpu_process_options_t;
 
 typedef struct {
@@ -88,7 +88,7 @@ void cpu_process_options_init(cpu_process_options_t *options);
 /*
  * Collects a best-effort process snapshot. Individual processes may disappear
  * or become inaccessible while scanning; those records are counted in
- * skipped_count and the snapshot is PARTIAL. The returned process array is
+ * skipped_count and the snapshot is PARTIAL. When include_threads is enabled, each task is returned separately; pid is TID and tgid is the process leader. The returned process array is
  * owned by the snapshot and must be released with cpu_process_snapshot_destroy.
  */
 int cpu_process_collect(cpu_process_context_t *context,
