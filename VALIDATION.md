@@ -61,7 +61,7 @@ O teste de UI deve ser executado em ambiente com servidor gráfico ou Xvfb. A in
 ## Critérios de aceitação
 
 - A API legada retorna dados válidos ou valores de erro documentados.
-- A API de telemetria retorna snapshots versionados e estados por domínio; fixtures determinísticas cobrem IDs de CPU esparsos, baseline/deltas, RAM/swap, PSI, rede e I/O de bloco.
+- A API de telemetria retorna snapshots versionados e estados por domínio; fixtures determinísticas cobrem IDs esparsos e hotplug de CPU, campos extras, overflow, linhas truncadas, baseline/regressão, frequência por CPU, RAM/MemFree fallback, swap, PSI, loadavg, loopback, remoção/reaparecimento de interfaces/dispositivos, rede e I/O de bloco.
 - O relatório de diagnóstico distingue valor válido, baseline, indisponibilidade e falha por métrica.
 - O teste concorrente usa contextos independentes; compartilhar um contexto entre threads exige sincronização externa.
 - Snapshots retornados por <code>cpu_get_info()</code> são liberados com <code>cpu_free_info()</code>.
