@@ -26,7 +26,7 @@ legada enquanto permanece compilável em modo C99.
   linha `cpu` em `/proc/stat`, valida todos os tokens adicionais e calcula o
   delta entre amostras por contexto.
 - **Frontend terminal básico — examples/monitor.c:** interface ncurses; consome a API pública e libera cada snapshot.
-- **Monitor interativo de processos — examples/htop.c:** frontend experimental ncurses que lê /proc diretamente para inventário de processos, memória e sinais. Ainda não consome uma API pública de processos; essa duplicação de parsing é dívida técnica explicitada em doc/engineering-reference.md.
+- **Monitor interativo de processos — examples/htop.c:** frontend ncurses que consome a API pública de telemetria para CPU, memória, swap, temperatura, PSI, rede e I/O de bloco. Continua lendo /proc diretamente apenas para inventário de processos e métricas específicas por processo; a migração para uma API pública de processos pertence ao item 2.
 - **Frontend desktop — `examples/gtk_monitor.c`:** dashboard GTK4 que atualiza as métricas periodicamente.
 - **Pacote Debian — `packaging/` e alvo `make package-deb`:** executável, launcher, ícone e metadados AppStream.
 - **Site e manual — `site/` e `wiki/`:** guia de instalação, tutorial ilustrado e referência técnica.
