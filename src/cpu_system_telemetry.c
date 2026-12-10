@@ -312,8 +312,8 @@ static void read_block_domain(const cpu_system_context_t *ctx,cpu_system_snapsho
     metric_set(&s->block_metric, s->block_count ? CPU_TELEMETRY_OK : CPU_TELEMETRY_UNAVAILABLE, CPU_TELEMETRY_UNIT_BYTES_PER_SECOND, stamp, "/proc/diskstats", s->block_count ? "" : "no block devices found");
 }
 
-static void save_context(cpu_system_context_t *ctx,const cpu_system_snapshot_t *s,uint64_t stamp,int include_loopback) {
-    size_t i; FILE *f;
+static void save_context(cpu_system_context_t *ctx,uint64_t stamp,int include_loopback) {
+    FILE *f;
     ctx->timestamp_ns=stamp; ctx->include_loopback=include_loopback;
     f=fopen(env_path("CPU_READER_PROC_STAT_PATH","/proc/stat"),"r");
     if(f){char line[1024];ctx->cpu_count=0;while(fgets(line,sizeof(line),f)){unsigned int id;unsigned long long v[8]={0};char *p=line+3,*end;int j;
@@ -330,7 +330,7 @@ static void save_context(cpu_system_context_t *ctx,const cpu_system_snapshot_t *
     ctx->block_count=0;
     f=fopen(env_path("CPU_READER_DISKSTATS_PATH","/proc/diskstats"),"r");
     if(f){char line[512];while(fgets(line,sizeof(line),f)){unsigned int ma,mi;char name[64];unsigned long long r,sr,w,sw,d[8];if(sscanf(line,"%u %u %63s %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu",&ma,&mi,name,&r,&d[0],&sr,&d[1],&w,&d[2],&sw,&d[3],&d[4],&d[5],&d[6])<10||ctx->block_count>=CPU_TELEMETRY_MAX_BLOCK_DEVICES||sr>UINT64_MAX/512ULL||sw>UINT64_MAX/512ULL)continue;snprintf(ctx->blocks[ctx->block_count].name,CPU_TELEMETRY_NAME_MAX,"%s",name);ctx->blocks[ctx->block_count].read_bytes=sr*512ULL;ctx->blocks[ctx->block_count].written_bytes=sw*512ULL;ctx->block_count++;}fclose(f);}
-    (void)s; (void)i;
+
 }
 
 int cpu_system_collect(cpu_system_context_t *context,const cpu_system_options_t *options,cpu_system_snapshot_t *snapshot) {
