@@ -134,13 +134,24 @@ int main(void) {
     cpu_process_snapshot_destroy(&second);
 
     /* Reused PID with a different starttime must establish a fresh baseline. */
+    {
+        char long_command[512];
+        snprintf(path, sizeof(path), "%s/101/cmdline", root);
+        memset(long_command, 'x', sizeof(long_command) - 1);
+        long_command[sizeof(long_command) - 1] = '\0';
+        if (write_text(path, long_command) != 0) return 1;
+    }
     if (write_stat(root, 100, "replacement", 200, 100, 99999, 5, 1, 1) != 0 ||
         write_status(root, 100, 1000, 1) != 0) return 1;
-    if (cpu_process_collect(context, &options, &third) != 0) return 1;
+    if (cpu_process_collect(context, &options, &third) != 0 ||\n        third.status != CPU_PROCESS_SNAPSHOT_PARTIAL) return 1;
     index = find_process(&third, 100);
     if (index < 0 || third.processes[index].cpu_status != CPU_PROCESS_METRIC_BASELINE) {
         fprintf(stderr, "PID reuse did not reset CPU baseline\n");
         return 1;
+    }
+    index = find_process(&third, 101);
+    if (index < 0 || strlen(third.processes[index].command) != CPU_PROCESS_COMMAND_MAX - 1) {
+        fprintf(stderr, "truncated cmdline was not bounded/reported\\n"); return 1;
     }
     cpu_process_snapshot_destroy(&third);
 
