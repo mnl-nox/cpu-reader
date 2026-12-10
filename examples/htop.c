@@ -271,8 +271,6 @@ int main(void)
         return 1;
     }
     cpu_process_options_init(&process_options);
-    online_cpus = sysconf(_SC_NPROCESSORS_ONLN);
-    if (online_cpus < 1) online_cpus = 1;
     initscr(); cbreak(); noecho(); keypad(stdscr, TRUE); curs_set(0);
     timeout(REFRESH_MS);
     while (1) {
