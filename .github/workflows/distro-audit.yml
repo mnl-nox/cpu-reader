@@ -10,12 +10,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: distro-audit-\${{ github.ref }}
+  group: distro-audit-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   distro:
-    name: "\${{ matrix.distro }} / core + ncurses monitor"
+    name: "${{ matrix.distro }} / core + ncurses monitor"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -29,7 +29,7 @@ jobs:
           - distro: alpine
             image: alpine:latest
     container:
-      image: \${{ matrix.image }}
+      image: ${{ matrix.image }}
     steps:
       - name: Install dependencies (Ubuntu)
         if: matrix.distro == 'ubuntu'
