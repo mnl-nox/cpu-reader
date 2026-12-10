@@ -4,171 +4,154 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101827">
-  <meta name="description" content="CPU Reader: biblioteca C e ferramentas de diagnóstico de CPU para Linux. Instalação, tutoriais, API, suporte e limites de confiança.">
+  <meta name="description" content="CPU Reader: biblioteca C99 e ferramentas de observabilidade local para Linux, com métricas explícitas, monitores de terminal e documentação aberta.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="CPU Reader — diagnóstico de CPU para Linux">
-  <meta property="og:description" content="Biblioteca C aberta para métricas e diagnóstico de CPU no Linux, com documentação e limites explícitos.">
+  <meta property="og:title" content="CPU Reader — observabilidade local para Linux">
+  <meta property="og:description" content="Biblioteca C99, monitor ncurses, dashboard GTK4 e ferramentas de engenharia para Linux.">
   <meta property="og:image" content="assets/cpu-reader-logo.svg">
   <meta name="color-scheme" content="light">
-  <title>CPU Reader — diagnóstico de CPU para Linux</title>
+  <title>CPU Reader — observabilidade local para Linux</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
   <header class="topbar">
     <a class="brand" href="#inicio" aria-label="CPU Reader, início">
-      <img class="brand-logo" src="assets/cpu-reader-logo.svg" width="34" height="34" alt="">
-      <span>CPU <em>Reader</em></span>
+      <img src="assets/cpu-reader-logo.svg" width="34" height="34" alt="CPU Reader">
+      <span>CPU Reader</span>
     </a>
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
     <nav id="nav-links" class="nav-links" aria-label="Navegação principal">
       <a href="#recursos">Recursos</a>
-      <a href="#tutorial">Tutorial</a>
       <a href="#instalacao">Instalação</a>
-      <a href="#faq">FAQ</a>
       <a href="#documentacao">Documentação</a>
+      <a href="#faq">FAQ</a>
     </nav>
-    <a class="nav-cta" href="https://github.com/mnl-nox/cpu-reader" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+    <a class="github-link" href="https://github.com/mnl-nox/cpu-reader" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
   </header>
 
   <main id="conteudo">
-    <section class="hero section-wrap" id="inicio" aria-labelledby="hero-title">
+    <section class="hero wrap" id="inicio" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> C · Linux · Código aberto</p>
-        <h1 id="hero-title">Diagnóstico de CPU com <span>limites explícitos.</span></h1>
-        <p class="lead">Biblioteca C e ferramentas para observar uso, topologia, temperatura e frequência a partir das interfaces do Linux — quando o sistema disponibiliza essas métricas.</p>
-        <div class="hero-actions">
-          <a class="button primary" href="#instalacao">Começar agora <span aria-hidden="true">→</span></a>
-          <a class="button secondary" href="https://github.com/mnl-nox/cpu-reader" target="_blank" rel="noopener noreferrer">Ver código no GitHub</a>
+        <p class="eyebrow">C99 · LINUX · OPEN SOURCE</p>
+        <h1 id="hero-title">Observabilidade local. <span>Sem métricas inventadas.</span></h1>
+        <p class="lead">CPU Reader é uma biblioteca C e um conjunto de ferramentas para ler informações expostas pelo kernel Linux, com estados explícitos, baixo acoplamento e foco em engenharia.</p>
+        <div class="actions">
+          <a class="button primary" href="#instalacao">Começar</a>
+          <a class="button secondary" href="https://github.com/mnl-nox/cpu-reader">Ver repositório ↗</a>
         </div>
-        <div class="hero-meta" aria-label="Informações do projeto"><span>Licença MIT</span><span aria-hidden="true">·</span><span>API C</span><span aria-hidden="true">·</span><span>GTK4 opcional</span><span aria-hidden="true">·</span><span>Projeto Beta</span></div>
+        <div class="badges" aria-label="Status do projeto">
+          <a href="https://github.com/mnl-nox/cpu-reader/actions/workflows/ci.yml"><img src="https://github.com/mnl-nox/cpu-reader/actions/workflows/ci.yml/badge.svg" alt="Status da integração contínua"></a>
+          <a href="https://github.com/mnl-nox/cpu-reader/actions/workflows/distro-audit.yml"><img src="https://github.com/mnl-nox/cpu-reader/actions/workflows/distro-audit.yml/badge.svg" alt="Status da auditoria de distribuições"></a>
+          <a href="https://github.com/mnl-nox/cpu-reader/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="Licença MIT"></a>
+          <a href="https://github.com/mnl-nox/cpu-reader/blob/main/doc/support-matrix.md"><img src="https://img.shields.io/badge/platform-Linux-111827.svg" alt="Plataforma Linux"></a>
+          <a href="https://github.com/mnl-nox/cpu-reader/blob/main/CHANGELOG.md"><img src="https://img.shields.io/badge/status-beta-orange.svg" alt="Projeto em beta"></a>
+        </div>
       </div>
-      <div class="hero-art">
-        <div class="art-glow" aria-hidden="true"></div>
-        <img src="assets/dashboard-preview.svg" alt="Ilustração de um painel de monitoramento com gráficos e valores demonstrativos">
-        <p class="image-note">Ilustração de interface. Valores fictícios, não são leituras deste dispositivo.</p>
-      </div>
+      <aside class="hero-mark">
+        <img src="assets/cpu-reader-logo.svg" width="144" height="144" alt="Símbolo do microprocessador CPU Reader">
+        <p>Biblioteca C99<br>Monitores ncurses e GTK4<br>Testes e ferramentas de engenharia</p>
+      </aside>
     </section>
 
-    <section class="feature-strip section-wrap" aria-label="Características principais">
-      <div><strong>01</strong><span>Biblioteca C</span></div>
-      <div><strong>02</strong><span>Relatório por métrica</span></div>
-      <div><strong>03</strong><span>Testes automatizados</span></div>
-      <div><strong>04</strong><span>Documentação aberta</span></div>
+    <section class="status-note wrap" aria-label="Estado do projeto">
+      <strong>Beta em evolução.</strong>
+      <span>O núcleo implementado concentra-se em CPU. Memória avançada, PSI, rede, armazenamento e API pública de processos continuam no roadmap. Recursos planejados não são apresentados como implementados.</span>
     </section>
 
-    <section class="section section-wrap" id="recursos" aria-labelledby="features-title">
-      <div class="section-heading">
-        <p class="eyebrow">CAPACIDADES</p>
-        <h2 id="features-title">Informação útil, sem transformar ausência em zero.</h2>
-        <p>O projeto lê interfaces do kernel e mantém explícitos os estados de cada observação. A disponibilidade e o significado dos dados dependem do hardware, dos drivers e do ambiente.</p>
-      </div>
+    <section class="section wrap" id="recursos" aria-labelledby="features-title">
+      <p class="eyebrow">CAPACIDADES</p>
+      <h2 id="features-title">Uma base pequena, interfaces separadas.</h2>
       <div class="feature-grid">
-        <article class="feature-card"><span class="feature-icon" aria-hidden="true">↗</span><h3>Uso da CPU</h3><p>Calcula utilização agregada comparando amostras de <code>/proc/stat</code>. A primeira amostra estabelece o baseline.</p></article>
-        <article class="feature-card"><span class="feature-icon" aria-hidden="true">▦</span><h3>Topologia</h3><p>Consulta modelo, flags e contagem de processadores lógicos e núcleos físicos identificáveis.</p></article>
-        <article class="feature-card"><span class="feature-icon" aria-hidden="true">◉</span><h3>Temperatura e frequência</h3><p>Lê interfaces expostas pelo kernel. Sensores ausentes, erros e leituras implausíveis não devem ser interpretados como valores reais.</p></article>
-        <article class="feature-card"><span class="feature-icon" aria-hidden="true">{ }</span><h3>API de diagnóstico</h3><p>Relatório C com status, erro, mensagem e origem disponível por métrica para consumidores da biblioteca.</p></article>
+        <article>
+          <span class="number">01</span>
+          <h3>Biblioteca C99</h3>
+          <p>API estática para informações de CPU, amostragem de uso e relatórios de diagnóstico. O núcleo não depende de ncurses nem GTK4.</p>
+        </article>
+        <article>
+          <span class="number">02</span>
+          <h3>Monitor de terminal</h3>
+          <p>Monitor básico de CPU e frontend experimental de processos, com filtro, ordenação e encerramento confirmado por SIGTERM.</p>
+        </article>
+        <article>
+          <span class="number">03</span>
+          <h3>Dashboard GTK4</h3>
+          <p>Interface desktop opcional. As dependências gráficas permanecem fora da biblioteca central.</p>
+        </article>
+        <article>
+          <span class="number">04</span>
+          <h3>Engenharia verificável</h3>
+          <p>Testes funcionais, concorrência, sanitizers, hardening, análise estática, empacotamento e CI multi-arquitetura.</p>
+        </article>
       </div>
     </section>
 
-    <section class="tutorial-section" id="tutorial" aria-labelledby="tutorial-title">
-      <div class="section-wrap tutorial-layout">
-        <div class="tutorial-intro">
-          <p class="eyebrow">TUTORIAL DE INÍCIO</p>
-          <h2 id="tutorial-title">Do clone ao primeiro build.</h2>
-          <p>Os comandos abaixo geram um pacote Debian local. Para compilar apenas a biblioteca, use o caminho simplificado na seção de instalação.</p>
-          <a class="text-link" href="https://github.com/mnl-nox/cpu-reader/blob/main/wiki/Tutorial.md">Ler o tutorial completo <span aria-hidden="true">↗</span></a>
-        </div>
-        <div class="steps">
-          <article class="step"><span class="step-number">01</span><div><h3>Instale as dependências</h3><pre><code>sudo apt update
-sudo apt install -y git build-essential gcc make pkg-config libgtk-4-dev dpkg-dev</code></pre></div></article>
-          <article class="step"><span class="step-number">02</span><div><h3>Obtenha o código</h3><pre><code>git clone https://github.com/mnl-nox/cpu-reader.git
-cd cpu-reader</code></pre></div></article>
-          <article class="step"><span class="step-number">03</span><div><h3>Gere e instale o pacote local</h3><pre><code>make package-deb
-sudo apt install ./build/cpu-reader_*.deb</code></pre></div></article>
-          <article class="step"><span class="step-number">04</span><div><h3>Execute e teste</h3><pre><code>cpu-reader
-make test</code></pre></div></article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section section-wrap" id="instalacao" aria-labelledby="install-title">
-      <div class="section-heading"><p class="eyebrow">INSTALAÇÃO</p><h2 id="install-title">Use o componente que você precisa.</h2><p>A biblioteca não exige GTK4 nem ncurses. Essas dependências pertencem apenas às interfaces correspondentes.</p></div>
-      <div class="install-grid">
-        <article class="install-card featured">
-          <div class="card-label">BIBLIOTECA C</div><h3>Somente núcleo e testes</h3>
-          <p>Ideal para desenvolver uma aplicação que consome a API pública.</p>
-          <pre class="install-command"><code>make core
+    <section class="install-section" id="instalacao" aria-labelledby="install-title">
+      <div class="wrap">
+        <p class="eyebrow">QUICK START</p>
+        <h2 id="install-title">Compile o que você precisa.</h2>
+        <div class="install-grid">
+          <article>
+            <h3>Biblioteca e testes</h3>
+            <p>Para integrar a API C em uma aplicação própria.</p>
+            <pre><code>git clone https://github.com/mnl-nox/cpu-reader.git
+cd cpu-reader
+make core
 make test</code></pre>
-          <ul><li>Gera <code>libcpu.a</code></li><li>Não requer interface gráfica</li><li>GCC ou Clang e GNU Make</li></ul>
-          <a class="button primary full" href="https://github.com/mnl-nox/cpu-reader/blob/main/BUILD.md">Guia de compilação <span aria-hidden="true">→</span></a>
-        </article>
-        <article class="install-card">
-          <div class="card-label">APLICATIVO DESKTOP</div><h3>Monitor GTK4 e pacote Debian</h3>
-          <p>Gera o executável, o launcher desktop e um pacote local para a arquitetura de build.</p>
-          <pre class="install-command"><code>make package-deb
-ls -lh build/cpu-reader_*.deb</code></pre>
-          <ul><li>Debian e Ubuntu compatíveis</li><li>GTK4 e ferramentas Debian</li><li>Pacote local não é release oficial</li></ul>
-          <a class="button secondary full" href="https://github.com/mnl-nox/cpu-reader/releases">Releases oficiais <span aria-hidden="true">↗</span></a>
-        </article>
-      </div>
-      <p class="notice"><strong>Nota de compatibilidade:</strong> confira a <a href="https://github.com/mnl-nox/cpu-reader/blob/main/doc/support-matrix.md">matriz de suporte</a>. Um teste de compilação em uma distribuição não garante que todos os sensores funcionem em cada máquina dessa distribuição.</p>
-    </section>
-
-    <section class="section section-wrap" id="auditoria" aria-labelledby="audit-title">
-      <div class="section-heading"><p class="eyebrow">CONFIANÇA E AUDITORIA</p><h2 id="audit-title">Origem conhecida. Limites documentados.</h2><p>O CPU Reader reporta observações fornecidas pelo sistema operacional. Não verifica de forma criptográfica a integridade do host nem a calibração física dos sensores.</p></div>
-      <div class="feature-grid">
-        <article class="feature-card"><span class="feature-icon" aria-hidden="true">✓</span><h3>Status por métrica</h3><p>Distinga dado válido, baseline, indisponibilidade e erro em vez de presumir que toda leitura é válida.</p></article>
-        <article class="feature-card"><span class="feature-icon" aria-hidden="true">⌁</span><h3>Ambientes limitados</h3><p>VMs e containers podem ocultar interfaces ou expor uma visão parcial do hardware do host.</p></article>
-        <article class="feature-card"><span class="feature-icon" aria-hidden="true">◇</span><h3>Validação reproduzível</h3><p>Use SHA do commit, logs do workflow e arquitetura do runner para contextualizar resultados de CI.</p></article>
-        <article class="feature-card"><span class="feature-icon" aria-hidden="true">!</span><h3>Proteção de dados</h3><p>Relatórios podem revelar modelo, flags, topologia e caminhos de sensores. Redija informações do host antes de compartilhar.</p></article>
-      </div>
-      <div class="hero-actions">
-        <a class="button secondary" href="https://github.com/mnl-nox/cpu-reader/blob/main/doc/diagnostico-hardware.md">Modelo de confiança</a>
-        <a class="button secondary" href="https://github.com/mnl-nox/cpu-reader/actions">Histórico de CI <span aria-hidden="true">↗</span></a>
-        <a class="button secondary" href="https://github.com/mnl-nox/cpu-reader/blob/main/SECURITY.md">Segurança <span aria-hidden="true">↗</span></a>
+          </article>
+          <article>
+            <h3>Monitor interativo</h3>
+            <p>Requer ncurses de desenvolvimento. Não precisa de root para leitura.</p>
+            <pre><code>sudo apt install libncurses-dev
+make htop
+./build/cpu-reader-htop</code></pre>
+          </article>
+        </div>
+        <p class="small-note">O monitor de processos é experimental e não oferece paridade completa com htop. Consulte as limitações e os critérios de validação na documentação.</p>
       </div>
     </section>
 
-    <section class="section section-wrap faq-section" id="faq" aria-labelledby="faq-title">
-      <div class="section-heading"><p class="eyebrow">PERGUNTAS FREQUENTES</p><h2 id="faq-title">Respostas para começar.</h2><p>Se a sua dúvida não estiver aqui, consulte o manual ou abra uma issue sem incluir dados sensíveis da máquina.</p></div>
-      <div class="faq-list">
-        <details><summary>O CPU Reader funciona em Windows ou macOS?</summary><p>Não. O projeto depende de interfaces do Linux, principalmente <code>/proc</code> e <code>/sys</code>.</p></details>
-        <details><summary>Por que a temperatura ou frequência não aparece?</summary><p>O kernel precisa expor uma interface compatível e legível. A cobertura automática de temperatura é limitada às zonas térmicas suportadas pela implementação; a ausência de leitura não significa temperatura segura.</p></details>
-        <details><summary>Preciso executar como root?</summary><p>Não para as operações normais. Execute com permissões elevadas somente quando um caso específico de diagnóstico justificar isso e compreenda o risco adicional.</p></details>
-        <details><summary>Por que a primeira amostra de uso não representa uma porcentagem?</summary><p>O uso é calculado a partir da diferença entre amostras sucessivas de <code>/proc/stat</code>. A primeira leitura estabelece o baseline; colete outra depois de um intervalo.</p></details>
-        <details><summary>O pacote .deb funciona em qualquer distribuição Linux?</summary><p>Não. Ele é destinado a Debian e distribuições derivadas compatíveis com as dependências declaradas, e é gerado para a arquitetura local. Consulte a matriz de suporte antes de distribuir.</p></details>
-        <details><summary>O projeto envia telemetria do meu computador?</summary><p>O site é estático e não possui formulário de envio de dados. A biblioteca lê interfaces locais do Linux; ainda assim, os relatórios que você copiar para issues podem conter detalhes identificáveis do host. Revise-os antes de publicar.</p></details>
-        <details><summary>Os relatórios provam que o hardware é íntegro?</summary><p>Não. Eles são observações fornecidas pelo kernel e pelos drivers. Não constituem atestação de firmware, kernel ou hardware e não substituem ferramentas especializadas de auditoria.</p></details>
-        <details><summary>Como reporto um bug ou contribuo?</summary><p>Leia <a href="https://github.com/mnl-nox/cpu-reader/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>, procure uma issue existente e abra um relato reproduzível. Para questões sensíveis, siga a <a href="https://github.com/mnl-nox/cpu-reader/blob/main/SECURITY.md">política de segurança</a>.</p></details>
-      </div>
-      <p class="faq-more">Mais respostas: <a href="https://github.com/mnl-nox/cpu-reader/blob/main/wiki/FAQ.md">FAQ completa no repositório <span aria-hidden="true">↗</span></a></p>
-    </section>
-
-    <section class="section section-wrap docs-section" id="documentacao" aria-labelledby="docs-title">
-      <div class="section-heading"><p class="eyebrow">DOCUMENTAÇÃO</p><h2 id="docs-title">Do primeiro uso aos detalhes internos.</h2><p>Manuais versionados junto com o código para que cada orientação possa ser revisada e reproduzida.</p></div>
-      <div class="docs-list">
-        <a href="https://github.com/mnl-nox/cpu-reader/blob/main/wiki/Home.md"><span class="doc-symbol" aria-hidden="true">↗</span><span><strong>Manual e tutoriais</strong><small>Instalação, exemplos e solução de problemas</small></span><span class="arrow" aria-hidden="true">→</span></a>
-        <a href="https://github.com/mnl-nox/cpu-reader/blob/main/wiki/API.md"><span class="doc-symbol" aria-hidden="true">{ }</span><span><strong>Referência da API C</strong><small>Retornos, ciclo de vida, memória e concorrência</small></span><span class="arrow" aria-hidden="true">→</span></a>
-        <a href="https://github.com/mnl-nox/cpu-reader/blob/main/doc/arquitetura.md"><span class="doc-symbol" aria-hidden="true">⌘</span><span><strong>Arquitetura</strong><small>Módulos, contratos e decisões técnicas</small></span><span class="arrow" aria-hidden="true">→</span></a>
-        <a href="https://github.com/mnl-nox/cpu-reader/blob/main/doc/support-matrix.md"><span class="doc-symbol" aria-hidden="true">✓</span><span><strong>Matriz de suporte</strong><small>Distribuições, arquiteturas e evidências de CI</small></span><span class="arrow" aria-hidden="true">→</span></a>
-        <a href="https://github.com/mnl-nox/cpu-reader/blob/main/VALIDATION.md"><span class="doc-symbol" aria-hidden="true">⌁</span><span><strong>Testes e validação</strong><small>Testes locais, sanitizers, hardening e empacotamento</small></span><span class="arrow" aria-hidden="true">→</span></a>
+    <section class="section wrap" id="documentacao" aria-labelledby="docs-title">
+      <p class="eyebrow">DOCUMENTAÇÃO</p>
+      <h2 id="docs-title">Engenharia antes de marketing.</h2>
+      <div class="doc-list">
+        <a href="https://github.com/mnl-nox/cpu-reader/blob/main/doc/README.md"><span>01</span><div><strong>Índice técnico</strong><small>API, arquitetura, requisitos e guias</small></div><b>↗</b></a>
+        <a href="https://github.com/mnl-nox/cpu-reader/blob/main/doc/arquitetura.md"><span>02</span><div><strong>Arquitetura</strong><small>Camadas, ownership, concorrência e limites</small></div><b>↗</b></a>
+        <a href="https://github.com/mnl-nox/cpu-reader/blob/main/doc/engineering-reference.md"><span>03</span><div><strong>Referências Open Source</strong><small>htop, Glances, procps-ng e interfaces Linux</small></div><b>↗</b></a>
+        <a href="https://github.com/mnl-nox/cpu-reader/blob/main/doc/ci-cd-security.md"><span>04</span><div><strong>Segurança CI/CD</strong><small>Threat model, permissões e gates de integração</small></div><b>↗</b></a>
+        <a href="https://github.com/mnl-nox/cpu-reader/blob/main/doc/system-telemetry-roadmap.md"><span>05</span><div><strong>Roadmap de telemetria</strong><small>Iterações, critérios de aceite e dívida técnica</small></div><b>↗</b></a>
+        <a href="https://github.com/mnl-nox/cpu-reader/blob/main/VALIDATION.md"><span>06</span><div><strong>Validação</strong><small>Comandos, logs e evidências reproduzíveis</small></div><b>↗</b></a>
       </div>
     </section>
 
-    <section class="privacy-band" aria-labelledby="privacy-title">
-      <div class="section-wrap privacy-inner"><div><p class="eyebrow">PRIVACIDADE POR PADRÃO</p><h2 id="privacy-title">Compartilhe evidências, não dados desnecessários.</h2><p>Ao abrir uma issue, envie versões, arquitetura, passos para reproduzir e logs redigidos. Remova nomes de host, caminhos pessoais, identificadores e qualquer informação que não seja necessária.</p></div><a class="button secondary" href="https://github.com/mnl-nox/cpu-reader/issues">Ver issues <span aria-hidden="true">↗</span></a></div>
+    <section class="section wrap faq" id="faq" aria-labelledby="faq-title">
+      <p class="eyebrow">FAQ</p>
+      <h2 id="faq-title">Limites e operação.</h2>
+      <details><summary>O CPU Reader funciona fora do Linux?</summary><p>Não nesta versão. O projeto depende principalmente de procfs e sysfs, interfaces do kernel Linux.</p></details>
+      <details><summary>Por que temperatura ou frequência podem estar indisponíveis?</summary><p>Essas leituras dependem de drivers, sensores e interfaces expostas pelo kernel. Ausência de dado não significa zero nem comprova que a temperatura esteja segura.</p></details>
+      <details><summary>Preciso executar como root?</summary><p>Não para leituras normais. Operações sobre processos respeitam as permissões do usuário atual. Evite privilégios elevados sem justificativa.</p></details>
+      <details><summary>O monitor de processos substitui htop?</summary><p>Não. É um frontend experimental com tabela de processos, filtro, ordenação e SIGTERM confirmado. Árvore, threads, métricas I/O e API pública de processos ainda precisam ser desenvolvidas.</p></details>
+      <details><summary>Como interpreto os resultados da CI?</summary><p>Confira o commit SHA, workflow, arquitetura do runner, jobs executados, skips e logs. Um resultado verde só comprova os passos que realmente foram executados.</p></details>
     </section>
 
-    <section class="closing"><div class="section-wrap closing-inner"><div><p class="eyebrow">CÓDIGO ABERTO</p><h2>Simples de compilar. Fácil de inspecionar.</h2><p>Leia o código, confira os testes e proponha melhorias.</p></div><a class="button light" href="https://github.com/mnl-nox/cpu-reader" target="_blank" rel="noopener noreferrer">Explorar repositório <span aria-hidden="true">↗</span></a></div></section>
+    <section class="closing">
+      <div class="wrap closing-inner">
+        <div>
+          <p class="eyebrow">CONTRIBUA</p>
+          <h2>Builds reproduzíveis. Contratos claros.</h2>
+          <p>Consulte as issues, revise o roadmap e contribua com testes e melhorias pequenas e verificáveis.</p>
+        </div>
+        <a class="button primary" href="https://github.com/mnl-nox/cpu-reader/issues">Issues e contribuições ↗</a>
+      </div>
+    </section>
   </main>
 
-  <footer class="footer section-wrap">
-    <a class="brand" href="#inicio"><img class="brand-logo" src="assets/cpu-reader-logo.svg" width="28" height="28" alt=""><span>CPU <em>Reader</em></span></a>
-    <span>Beta · Licença MIT · Linux</span>
-    <div class="footer-links"><a href="https://github.com/mnl-nox/cpu-reader/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/mnl-nox/cpu-reader/blob/main/CONTRIBUTING.md">Contribuir</a><a href="https://github.com/mnl-nox/cpu-reader">GitHub <span aria-hidden="true">↗</span></a></div>
+  <footer class="footer wrap">
+    <a class="brand" href="#inicio"><img src="assets/cpu-reader-logo.svg" width="28" height="28" alt="">CPU Reader</a>
+    <span>MIT License · C99 · Linux</span>
+    <a href="https://github.com/mnl-nox/cpu-reader">GitHub ↗</a>
   </footer>
-  <script src="script.js"></script>
 </body>
 </html>

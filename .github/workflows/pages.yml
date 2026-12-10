@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Validate static site, accessibility basics and local references
         run: |
           set -eu
@@ -111,22 +111,17 @@ jobs:
                   errors.append(f"missing or unsafe local reference: {value} ({tag}[{attr}])")
 
           if errors:
-              print("\n".join(f"ERROR: {item}" for item in errors))
+              print("\\n".join(f"ERROR: {item}" for item in errors))
               sys.exit(1)
           print(f"Site validation passed: {len(audit.refs)} references checked; FAQ, landmarks and image alternatives present.")
           PY
-      - name: Configure Pages
-        if: github.event_name != 'pull_request'
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - name: Upload site artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     environment:
       name: github-pages
     runs-on: ubuntu-latest
@@ -136,5 +131,9 @@ jobs:
       pages: write
       id-token: write
     steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+        with:
+          enablement: true
       - name: Deploy to GitHub Pages
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -15,9 +15,9 @@ concurrency:
 
 jobs:
   distro:
-    name: "${{ matrix.distro }} / core tests"
+    name: "${{ matrix.distro }} / core + ncurses monitor"
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -35,18 +35,20 @@ jobs:
         if: matrix.distro == 'ubuntu'
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git gcc make libc6-dev ca-certificates
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git gcc make libc6-dev ca-certificates libncurses-dev python3
       - name: Install dependencies (Fedora)
         if: matrix.distro == 'fedora'
         run: |
-          dnf -y install git gcc make glibc-devel
+          dnf -y install git gcc make glibc-devel ncurses-devel python3
           dnf clean all
       - name: Install dependencies (Alpine)
         if: matrix.distro == 'alpine'
         run: |
-          apk add --no-cache git build-base linux-headers make
-      - uses: actions/checkout@v4
-      - name: Build and run core tests
+          apk add --no-cache git build-base linux-headers make ncurses-dev python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build, test and smoke-test
         run: |
           make clean
           make test
+          make htop
+          python3 tests/test_htop_smoke.py

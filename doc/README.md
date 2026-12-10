@@ -15,6 +15,8 @@ Este índice organiza a documentação por tarefa e identifica a fonte de verdad
 ## Especificação técnica
 
 - [Arquitetura atual](arquitetura.md)
+- [Comparação Open Source e práticas de engenharia](engineering-reference.md)
+- [Modelo de segurança CI/CD](ci-cd-security.md)
 - [Roadmap de telemetria de sistema](system-telemetry-roadmap.md)
 - [Requisitos funcionais](requerimentos.md)
 - [Requisitos não funcionais](requisitos-nao-funcionais.md)
@@ -27,6 +29,7 @@ Este índice organiza a documentação por tarefa e identifica a fonte de verdad
 - [Matriz de suporte Linux](support-matrix.md)
 - [Política de segurança](../SECURITY.md)
 - [Guia de validação local e CI](../VALIDATION.md)
+- [Segurança de workflows e cadeia de fornecimento](ci-cd-security.md)
 
 ## Operação e contribuição
 
