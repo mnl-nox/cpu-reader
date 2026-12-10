@@ -191,7 +191,8 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
             char freq_path[256], freq_text[64];
             FILE *ff;
             uint64_t khz;
-            snprintf(freq_path, sizeof(freq_path), "%s/cpu%u/cpufreq/scaling_cur_freq",\n                     env_path("CPU_READER_CPUFREQ_ROOT_PATH", "/sys/devices/system/cpu"), id);
+            snprintf(freq_path, sizeof(freq_path), "%s/cpu%u/cpufreq/scaling_cur_freq",
+                     env_path("CPU_READER_CPUFREQ_ROOT_PATH", "/sys/devices/system/cpu"), id);
             ff = fopen(freq_path, "r");
             if (ff && fgets(freq_text, sizeof(freq_text), ff) && parse_u64(freq_text, &khz) == 0 && khz > 0) {
                 metric_set(&s->cpus[count].frequency, CPU_TELEMETRY_OK, CPU_TELEMETRY_UNIT_MHZ, stamp, freq_path, "");
