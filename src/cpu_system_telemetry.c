@@ -39,8 +39,7 @@ static int parse_u64(const char *s, uint64_t *out) {
     errno = 0;
     v = strtoull(s, &end, 10);
     if (errno == ERANGE || end == s) return -1;
-    while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '
-') ++end;
+    while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n') ++end;
     if (*end) return -1;
     *out = (uint64_t)v;
     return 0;
@@ -211,7 +210,7 @@ static void read_memory_domain(cpu_system_snapshot_t *s, uint64_t stamp) {
     }
     while (fgets(line, sizeof(line), f)) {
         unsigned long long value;
-        unit[0] = '\\0';
+        unit[0] = '\0';
         if (sscanf(line, "%63[^:]: %llu %15s", key, &value, unit) < 2) continue;
         if (unit[0] && strcmp(unit, "kB") != 0) continue;
         if (value > UINT64_MAX / 1024ULL) { bad=1; continue; }
