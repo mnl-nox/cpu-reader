@@ -10,6 +10,7 @@ LIBRARY = libcpu.a
 CORE_OBJECT = build/cpu.o
 CORE_OBJECTS = build/cpu.o build/cpu_info.o build/cpu_telemetry.o build/cpu_usage.o build/cpu_diagnostics.o
 MONITOR = build/cpu-monitor
+HTOP_MONITOR = build/cpu-reader-htop
 GTK_APP = build/cpu-reader-gtk
 GTK_CFLAGS = $(shell pkg-config --cflags gtk4)
 GTK_LIBS = $(shell pkg-config --libs gtk4)
@@ -18,7 +19,7 @@ PACKAGE_VERSION ?= 0.1.0+git$(shell git rev-parse --short HEAD 2>/dev/null || ec
 DEB_PACKAGE = build/cpu-reader_$(PACKAGE_VERSION)_$(DEB_ARCH).deb
 DEB_ROOT = build/deb-root
 
-.PHONY: all core monitor gtk-monitor test test-diagnostics test-gtk test-gtk-ui package-deb test-portable test-sanitize test-security \
+.PHONY: all core monitor htop gtk-monitor test test-diagnostics test-gtk test-gtk-ui package-deb test-portable test-sanitize test-security \
 	telemetry benchmark clean
 
 all: core monitor
@@ -29,6 +30,8 @@ $(LIBRARY): $(CORE_OBJECTS)
 	ar rcs $@ $^
 
 monitor: $(MONITOR)
+
+htop: $(HTOP_MONITOR)
 
 gtk-monitor: $(GTK_APP)
 
@@ -78,6 +81,10 @@ $(DEB_PACKAGE): $(GTK_APP) libcpu.a include/cpu.h include/cpu_diagnostics.h pack
 $(MONITOR): examples/monitor.c $(LIBRARY)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $< -L. -lcpu -lncurses $(LDFLAGS)
+
+$(HTOP_MONITOR): examples/htop.c
+	@mkdir -p build
+	$(CC) $(CFLAGS) -D_DEFAULT_SOURCE -o $@ $< -lncurses $(LDFLAGS)
 
 test: build/test_cpu build/test_platform build/test_diagnostics build/test_concurrency
 	./build/test_cpu
