@@ -288,8 +288,8 @@ static void read_load_domain(cpu_system_snapshot_t *s, uint64_t stamp) {
     s->load.average_1m = a;
     s->load.average_5m = b;
     s->load.average_15m = d;
-    s->load.runnable = runnable;
-    s->load.total_processes = total;
+    s->load.runnable_tasks = runnable;
+    s->load.total_tasks = total;
     s->load.last_pid = (uint64_t)last_pid;
     metric_set(&s->load.metric, CPU_TELEMETRY_OK,
                CPU_TELEMETRY_UNIT_NONE, stamp, path, "");
