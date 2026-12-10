@@ -305,7 +305,6 @@ static void on_activate(GtkApplication *app, gpointer data) {
     GtkWidget *swap_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     GtkWidget *system_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     GtkWidget *status_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    int i;
 
     gtk_window_set_title(GTK_WINDOW(window), "CPU Reader");
     gtk_window_set_default_size(GTK_WINDOW(window), 900, 760);
