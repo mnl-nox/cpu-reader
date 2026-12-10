@@ -47,7 +47,7 @@ make core
 make test
 ~~~
 
-A saída da biblioteca é <code>libcpu.a</code>. Para compilar uma aplicação que use a API pública, inclua <code>include/cpu.h</code> e vincule a biblioteca estática. Consulte [wiki/API.md](wiki/API.md) e [wiki/Diagnostic-API.md](wiki/Diagnostic-API.md).
+A saída da biblioteca é <code>libcpu.a</code>. Para compilar uma aplicação que use a API pública, inclua <code>include/cpu.h</code> e vincule a biblioteca estática. Consulte [wiki/API.md](wiki/API.md), [wiki/Diagnostic-API.md](wiki/Diagnostic-API.md) e [wiki/System-Telemetry-API.md](wiki/System-Telemetry-API.md).
 
 ## Interface de terminal
 
