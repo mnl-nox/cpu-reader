@@ -4,111 +4,114 @@
 
 # CPU Reader
 
-**Biblioteca C99 e ferramentas de diagnóstico de CPU para Linux**
+**Biblioteca C99 e ferramentas de observabilidade local para Linux**
 
-Leituras locais de métricas, API de diagnóstico com estados explícitos e ferramentas para desenvolvimento e validação.
-
-[Documentação técnica](doc/README.md) · [Tutorial](wiki/Tutorial.md) · [API C](wiki/API.md) · [Perguntas frequentes](wiki/FAQ.md) · [Segurança](SECURITY.md)
+Métricas de CPU, diagnóstico explícito, monitores de terminal e desktop, testes reproduzíveis e documentação de engenharia.
 
 [![CI](https://github.com/mnl-nox/cpu-reader/actions/workflows/ci.yml/badge.svg)](https://github.com/mnl-nox/cpu-reader/actions/workflows/ci.yml)
-[![Auditoria de distribuições](https://github.com/mnl-nox/cpu-reader/actions/workflows/distro-audit.yml/badge.svg)](https://github.com/mnl-nox/cpu-reader/actions/workflows/distro-audit.yml)
+[![Linux distribution audit](https://github.com/mnl-nox/cpu-reader/actions/workflows/distro-audit.yml/badge.svg)](https://github.com/mnl-nox/cpu-reader/actions/workflows/distro-audit.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Plataforma: Linux](https://img.shields.io/badge/platform-Linux-111827.svg)](doc/support-matrix.md)
+[![Platform: Linux](https://img.shields.io/badge/platform-Linux-111827.svg)](doc/support-matrix.md)
+[![Language: C](https://img.shields.io/badge/language-C99-00599C.svg)](doc/arquitetura.md)
+[![Project status: Beta](https://img.shields.io/badge/status-beta-orange.svg)](CHANGELOG.md)
+
+[Website](https://mnl-nox.github.io/cpu-reader/) · [Documentation](doc/README.md) · [Build](BUILD.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
-> **Estado:** beta em evolução. O núcleo implementado monitora principalmente CPU; a expansão para telemetria completa do sistema está planejada e será entregue por etapas. Não interprete métricas indisponíveis como zero nem use o projeto como única fonte para decisões críticas.
+> **Status: Beta.** CPU Reader is evolving from a CPU information library into a local Linux observability toolkit. Features listed in the roadmap are not necessarily implemented. Never interpret unavailable metrics as zero.
 
-## 1. Visão geral
+## Overview
 
-CPU Reader é uma biblioteca C99 para consultar informações expostas localmente pelo Linux, principalmente por `/proc` e `/sys`. O repositório inclui uma biblioteca estática, um monitor ncurses básico, um monitor de processos interativo inspirado no htop, uma interface GTK4 opcional e ferramentas de validação.
+CPU Reader is a C99 project for reading information exposed by Linux through procfs and sysfs. The repository contains:
 
-### Capacidades implementadas
+- A static C library with CPU information, usage sampling and diagnostic reports.
+- A basic ncurses CPU monitor.
+- An experimental interactive process monitor inspired by htop.
+- An optional GTK4 desktop dashboard.
+- Tests, benchmarks, Debian packaging and GitHub Actions workflows.
 
-- Informações de CPU, modelo, flags e topologia quando expostas pelo kernel.
-- Uso agregado da CPU calculado a partir de amostras sucessivas de `/proc/stat`.
-- Leitura opcional de temperatura e frequência, conforme interfaces de kernel e drivers disponíveis.
-- Relatório de diagnóstico por métrica, com status, código de erro, mensagem e fonte quando disponível.
-- Contextos de amostragem independentes e contratos documentados para concorrência.
-- Testes funcionais, testes de plataforma/concorrência, sanitizers, hardening e empacotamento Debian.
+The core library does not depend on ncurses or GTK4.
 
-### Escopo que ainda está em evolução
+## Implemented capabilities
 
-A biblioteca **não deve ser considerada, nesta versão, uma solução completa de monitoramento de sistema**. Coleta pública de CPU por núcleo lógico, memória/swap, PSI, inventário detalhado de processos, taxas de rede e I/O de armazenamento estão no roadmap. O dashboard GTK não substitui uma API pública de coleta; novos coletores devem ser implementados no núcleo e consumidos pelos frontends.
+- CPU model, flags and topology when exposed by the running system.
+- Aggregate CPU utilization derived from successive /proc/stat samples.
+- Optional temperature and current-frequency observations, depending on kernel interfaces and drivers.
+- Diagnostic reports with explicit per-metric status, error information and source metadata where available.
+- Independent sampling contexts and documented ownership/concurrency contracts.
+- Functional, platform and concurrency tests, sanitizer/hardening targets and Debian packaging.
 
-Consulte o [roadmap de telemetria](doc/system-telemetry-roadmap.md) e as [issues do projeto](https://github.com/mnl-nox/cpu-reader/issues).
+### Experimental process monitor
 
-## 2. Começar rapidamente
+The examples/htop.c frontend reads /proc directly and provides a live process table with PID, PPID, user, state, CPU%, memory%, RSS and command line. It supports filtering, sorting and confirmed SIGTERM.
 
-### Requisitos do núcleo
+This frontend is **not yet backed by a public process-telemetry API** and is not full feature parity with htop. Process tree, thread view, per-core graphs, I/O rates, configurable columns and deterministic procfs fixtures remain planned work. See the [engineering comparison](doc/engineering-reference.md).
 
-- Linux com interfaces `/proc` e `/sys` apropriadas.
-- GCC ou Clang com suporte a C99.
-- GNU Make e libc de desenvolvimento.
+## Quick start
 
-### Compilar e testar
+### Core library
 
-```sh
+Requirements: Linux, GCC or Clang with C99 support, GNU Make and libc development headers.
+
+~~~sh
 git clone https://github.com/mnl-nox/cpu-reader.git
 cd cpu-reader
 
 make clean
 make core
 make test
-```
+~~~
 
-O alvo `make core` produz `libcpu.a`. Para verificações adicionais:
+The build produces libcpu.a.
 
-```sh
-make test-sanitize
-make test-security
-make test-portable
-```
+### Terminal monitors
 
-Os alvos de sanitizers, hardening e portabilidade podem limpar e recompilar os artefatos. **Não os execute simultaneamente no mesmo diretório de trabalho.**
+Install ncurses development files:
 
-### Monitores opcionais
-
-Monitor de CPU básico, dependente de ncurses:
-
-```sh
+~~~sh
 sudo apt install -y libncurses-dev
+~~~
+
+Basic CPU monitor:
+
+~~~sh
 make monitor
 ./build/cpu-monitor
-```
+~~~
 
-Monitor interativo de processos (estilo htop), também dependente de ncurses:
+Interactive process monitor:
 
-```sh
+~~~sh
 make htop
 ./build/cpu-reader-htop
-```
+~~~
 
-Atalhos do monitor interativo: `↑/↓` seleciona processo, `/` filtra por PID/usuário/nome, `F6` alterna ordenação por CPU/MEM/PID, `F9` solicita encerramento via SIGTERM com confirmação e `F10` ou `q` sai. A coleta é feita sem root; o kernel aplica as permissões normais ao enviar sinais.
+Keys: ↑/↓ select, / filter, F6 cycle CPU/MEM/PID sorting, F9 request SIGTERM after confirmation, and q/F10 quit.
 
-Aplicação desktop, dependente de GTK4:
+The process monitor runs without root. The kernel enforces the caller's normal permissions for process signals.
 
-```sh
+### GTK4 desktop monitor
+
+~~~sh
 sudo apt install -y pkg-config libgtk-4-dev
 make gtk-monitor
 ./build/cpu-reader-gtk
-```
+~~~
 
-Para gerar o pacote Debian local:
+### Debian package
 
-```sh
+~~~sh
 sudo apt install -y dpkg-dev
 make package-deb
 ls -lh build/cpu-reader_*.deb
-```
+~~~
 
-Um pacote local ou artefato de CI não equivale a uma release oficial. Consulte [BUILD.md](BUILD.md) para dependências e alvos disponíveis.
+A locally built package or CI artifact is not an official release.
 
-## 3. Exemplo mínimo em C
+## Minimal C example
 
-Este exemplo consulta um snapshot de informações da CPU e libera a memória corretamente.
-
-```c
+~~~c
 #include <stdio.h>
 #include "cpu.h"
 
@@ -117,102 +120,101 @@ int main(void)
     cpu_info_t *info = cpu_get_info();
 
     if (info == NULL) {
-        fprintf(stderr, "Não foi possível consultar a CPU: %s\n",
-                cpu_get_last_error());
+        fprintf(stderr, "CPU query failed: %s\n", cpu_get_last_error());
         return 1;
     }
 
-    printf("Modelo: %s\n", info->model);
-    printf("Processadores lógicos identificados: %d\n",
-           info->logical_processors);
-
-    if (info->physical_cores > 0) {
-        printf("Núcleos físicos identificados: %d\n",
-               info->physical_cores);
-    } else {
-        puts("Topologia física: desconhecida ou indisponível");
-    }
+    printf("Model: %s\n", info->model);
+    printf("Logical processors: %d\n", info->logical_processors);
 
     cpu_free_info(info);
     return 0;
 }
-```
+~~~
 
-Compile a partir da raiz do clone:
+Compile:
 
-```sh
+~~~sh
 make core
-cc -std=c99 -Wall -Wextra -Wpedantic -Iinclude exemplo.c -L. -lcpu -o exemplo
-./exemplo
-```
+cc -std=c99 -Wall -Wextra -Wpedantic -Iinclude example.c -L. -lcpu -o example
+./example
+~~~
 
-Para aplicações que precisam associar erros à chamada correta, prefira as variantes `*_ex` e a [API de diagnóstico](wiki/Diagnostic-API.md).
+For operation-specific errors, prefer the *_ex APIs and read the [Diagnostic API](wiki/Diagnostic-API.md).
 
-## 4. Métricas e semântica
+## Metric semantics
 
-| Métrica | Fonte atual | Como interpretar |
+| Metric | Source | Important interpretation |
 |---|---|---|
-| Modelo, flags e topologia | `/proc/cpuinfo` e interfaces do sistema | A topologia física pode não ser exposta; zero nesse campo significa desconhecido/indisponível. |
-| Uso agregado da CPU | `/proc/stat` | É calculado por deltas. A primeira amostra estabelece o baseline; amostras posteriores permitem estimar o uso no intervalo. |
-| Temperatura | Interfaces térmicas compatíveis em `/sys/class/thermal` ou override configurado | Sensor ausente, virtualização e drivers podem impedir a leitura. O valor não prova calibração física. |
-| Frequência atual | Interfaces cpufreq/sysfs com fallback documentado | Não equivale necessariamente à frequência base nem representa todos os núcleos. |
-| Processos executáveis | `/proc/loadavg` | É a contagem runnable informada pelo kernel, não um inventário completo de processos. |
+| CPU model and flags | /proc/cpuinfo | Values reflect what the kernel exposes. |
+| Physical/logical topology | /proc/cpuinfo, sysconf | Unknown topology is not equivalent to zero cores. |
+| Aggregate CPU usage | /proc/stat | Calculated from deltas; first sample establishes a baseline. |
+| Temperature | Thermal sysfs or configured override | Optional and driver-dependent; not a calibration guarantee. |
+| Current frequency | cpufreq sysfs with documented fallback | Not necessarily the base frequency or a per-core measurement. |
+| Runnable processes | /proc/loadavg | Runnable count is not a full process inventory. |
 
-A API de diagnóstico distingue valor válido, baseline, indisponibilidade e erro. Consulte o status individual antes de interpretar o valor. Valores sentinela como `-1.0f` não devem ser apresentados como medições.
+The library distinguishes valid values, baseline, unavailable metrics and errors. Sentinel values such as -1.0f are not measurements.
 
-## 5. Documentação e relatórios
+## Engineering and documentation
 
-- [Índice da documentação técnica](doc/README.md)
-- [Compilação, instalação e empacotamento](BUILD.md)
-- [Tutorial de uso](wiki/Tutorial.md)
-- [Referência da API C](wiki/API.md)
-- [API de diagnóstico](wiki/Diagnostic-API.md)
-- [Perguntas frequentes (Q&A)](wiki/FAQ.md)
-- [Arquitetura atual](doc/arquitetura.md)
-- [Roadmap de telemetria de sistema](doc/system-telemetry-roadmap.md)
-- [Guia de QA, validação e relatórios](doc/qa-and-reporting.md)
-- [Matriz de suporte](doc/support-matrix.md)
-- [Requisitos funcionais](doc/requerimentos.md)
-- [Requisitos não funcionais](doc/requisitos-nao-funcionais.md)
-- [Modelo de confiança do diagnóstico](doc/diagnostico-hardware.md)
-- [Validação local e CI](VALIDATION.md)
-- [Histórico de alterações](CHANGELOG.md)
-- [Política de segurança](SECURITY.md)
-- [Como contribuir](CONTRIBUTING.md)
+- [Documentation index](doc/README.md)
+- [Architecture and contracts](doc/arquitetura.md)
+- [Open Source engineering comparison](doc/engineering-reference.md)
+- [System telemetry roadmap](doc/system-telemetry-roadmap.md)
+- [Functional requirements](doc/requerimentos.md)
+- [Non-functional requirements](doc/requisitos-nao-funcionais.md)
+- [Architecture decision records](doc/architecture-decision-records.md)
+- [Hardware diagnostic trust model](doc/diagnostico-hardware.md)
+- [Build and packaging](BUILD.md)
+- [Local validation guide](VALIDATION.md)
+- [CI/CD security model](doc/ci-cd-security.md)
+- [C API](wiki/API.md)
+- [Diagnostic API](wiki/Diagnostic-API.md)
+- [FAQ](wiki/FAQ.md)
+- [Changelog](CHANGELOG.md)
+- [Release policy](RELEASING.md)
 
-## 6. Segurança, privacidade e confiança
+## Security and privacy
 
-O núcleo consulta interfaces locais do sistema e normalmente não precisa de privilégios de root. Não execute com privilégios elevados sem uma justificativa concreta. Um valor lido de `/proc` ou `/sys` é uma observação fornecida pelo kernel e pelo ambiente; não é uma prova criptográfica da integridade de hardware, firmware ou sistema operacional.
+Normal read operations should not require root. Do not run the monitor with elevated privileges without a concrete reason.
 
-Relatórios podem revelar modelo do processador, flags, topologia, versão do kernel, caminhos de sensores e métricas do equipamento. Antes de publicar logs ou anexos em issues, remova nomes de host, identificadores e dados desnecessários. Para vulnerabilidades, siga [SECURITY.md](SECURITY.md) em vez de publicar detalhes sensíveis em uma issue pública.
+Values read from procfs/sysfs are observations supplied by the kernel and current execution environment. They do not cryptographically prove hardware, firmware or operating-system integrity. Containers and virtual machines can expose partial or virtualized views.
 
-## 7. Qualidade e contribuição
+Diagnostic output can reveal CPU model, feature flags, topology, kernel details and sensor paths. Redact hostnames, identifiers and unnecessary machine details before publishing logs or issue attachments. Report vulnerabilities using [SECURITY.md](SECURITY.md), not a public issue.
 
-Antes de abrir um pull request:
+## Validation
 
-1. Leia [CONTRIBUTING.md](CONTRIBUTING.md) e procure uma issue existente.
-2. Mantenha a alteração focada e documente contratos, unidades, ownership e concorrência.
-3. Use fixtures determinísticas para casos de parsing e erro; evite dependência de hardware real.
-4. Execute `make test`; para mudanças sensíveis a memória ou parsing, execute também `make test-sanitize` e `make test-security`.
-5. Informe exatamente quais comandos foram executados e seus resultados. Não declare testes aprovados sem evidência.
+Run checks sequentially in one working tree; sanitizer and hardening targets may clean and rebuild artifacts.
 
-A integração de novos recursos segue issues e PRs iterativos com critérios de aceite. O núcleo deve continuar independente de GTK4 e ncurses.
+~~~sh
+make test
+make htop
+python3 tests/test_htop_smoke.py
+make test-sanitize
+make test-security
+make test-portable
+cppcheck --enable=warning,style,performance,portability --error-exitcode=1 --inline-suppr --std=c99 -Iinclude src tests examples bench
+~~~
 
-## 8. Estrutura do repositório
+The PTY smoke test verifies that the interactive monitor starts, renders its header and exits after receiving q. It does not replace manual interaction testing or dedicated process-parser fixtures.
 
-```text
-include/             cabeçalhos públicos da biblioteca
-src/                 implementação do núcleo
-examples/            monitores e exemplos de uso
-tests/               testes funcionais, diagnóstico e concorrência
-bench/               microbenchmark informativo
-packaging/           metadados e empacotamento Debian
-doc/                 arquitetura, requisitos, roadmap e QA
-wiki/                tutoriais, API, FAQ e solução de problemas
-site/                documentação web estática
-.github/workflows/   automação de CI e auditorias
-```
+CI results must be interpreted together with the commit SHA, workflow run, runner architecture, skipped steps and logs. A successful job is evidence only for the commands it actually executed.
 
-## Licença
+## Repository layout
 
-CPU Reader é distribuído sob a [licença MIT](LICENSE).
+~~~text
+include/             public C headers
+src/                 library implementation
+examples/            terminal and GTK frontends
+tests/               functional, diagnostic, concurrency and smoke tests
+bench/               informational benchmarks
+packaging/           Debian package metadata
+doc/                 architecture, requirements, roadmap and QA
+wiki/                API, tutorials and troubleshooting
+site/                static documentation website
+.github/workflows/   CI, distribution audit, Pages and release automation
+~~~
+
+## License
+
+CPU Reader is distributed under the [MIT License](LICENSE).
