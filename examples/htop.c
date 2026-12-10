@@ -365,6 +365,15 @@ static void draw(void)
         mvprintw(5, 0, "Temp: unavailable  Net RX/TX: %s / %s  Block R/W: %s / %s",
                  net_rx_text, net_tx_text, disk_read_text, disk_write_text);
 
+    if (system_snapshot.psi_cpu.metric.status == CPU_TELEMETRY_OK &&
+        system_snapshot.psi_memory.metric.status == CPU_TELEMETRY_OK &&
+        system_snapshot.psi_io.metric.status == CPU_TELEMETRY_OK)
+        mvprintw(6, 0, "PSI avg10 CPU %.2f%%  MEM %.2f%%  IO %.2f%%",
+                 system_snapshot.psi_cpu.avg10, system_snapshot.psi_memory.avg10,
+                 system_snapshot.psi_io.avg10);
+    else
+        mvprintw(6, 0, "PSI: indisponível ou parcialmente suportado pelo kernel");
+
     mvprintw(7, 0, "%-7s %-8s %1s %6s %6s %8s %7s %s",
              "PID", "USER", "S", "CPU%", "MEM%", "RSS(MB)", "PPID", "COMMAND");
     hline_at(8, w);
