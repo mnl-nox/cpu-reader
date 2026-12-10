@@ -330,10 +330,11 @@ static void draw(void)
     cpu_line[0] = '\0';
     used = (size_t)snprintf(cpu_line, sizeof(cpu_line), "Per-CPU:");
     for (i = 0; i < system_snapshot.cpu_count && used < sizeof(cpu_line); ++i) {
-        int written, fill = 0;
+        int written;
         char bar[11];
         size_t k;
         if (system_snapshot.cpus[i].usage.status == CPU_TELEMETRY_OK) {
+            int fill = (int)(system_snapshot.cpus[i].usage.value / 10.0);
             fill = (int)(system_snapshot.cpus[i].usage.value / 10.0);
             if (fill < 0) fill = 0;
             if (fill > 10) fill = 10;
