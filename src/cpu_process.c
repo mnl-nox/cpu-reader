@@ -526,7 +526,7 @@ int cpu_process_collect(cpu_process_context_t *context,
     if (options->max_processes == 0 ||
         options->max_processes > CPU_PROCESS_MAX_LIMIT ||
         (options->read_command_line != 0 && options->read_command_line != 1) ||
-        (options->include_threads != 0 && options->include_threads != 1)) return -1;
+        (options->include_threads != 0)) return -1;
 
     memset(snapshot, 0, sizeof(*snapshot));
     snapshot->abi_version = CPU_PROCESS_ABI_VERSION;
