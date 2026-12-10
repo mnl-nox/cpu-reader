@@ -66,7 +66,7 @@ typedef struct {
 typedef struct {
     size_t max_processes;
     int read_command_line;
-    int include_threads;
+    int include_threads; /* Reserved; non-zero is rejected until thread enumeration is delivered. */
 } cpu_process_options_t;
 
 typedef struct {
