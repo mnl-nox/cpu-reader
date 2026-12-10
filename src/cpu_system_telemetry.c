@@ -132,6 +132,8 @@ static int read_cpu_domain(cpu_system_context_t *ctx, cpu_system_snapshot_t *s,
         p = end;
         while (*p && n < 10) {
             char *next;
+            while (*p && isspace((unsigned char)*p)) ++p;
+            if (!*p) break;
             unsigned long long value;
             errno = 0;
             if (*p == '-' || *p == '+') { malformed = 1; break; }
