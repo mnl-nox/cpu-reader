@@ -5,72 +5,67 @@ import fcntl
 import os
 import pty
 import select
+import signal
 import struct
-import subprocess
 import termios
 import time
 
 
 def main() -> int:
-    master, slave = pty.openpty()
-    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 120, 0, 0))
-    env = os.environ.copy()
-    env["TERM"] = "xterm-256color"
+    pid, terminal = pty.fork()
+    if pid == 0:
+        os.environ["TERM"] = "xterm-256color"
+        os.execv("./build/cpu-reader-htop", ["./build/cpu-reader-htop"])
 
-    process = subprocess.Popen(
-        ["./build/cpu-reader-htop"],
-        stdin=slave,
-        stdout=slave,
-        stderr=slave,
-        close_fds=True,
-        env=env,
-    )
-    os.close(slave)
-
+    fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 120, 0, 0))
     output = bytearray()
     sent_quit = False
     last_quit = 0.0
     deadline = time.monotonic() + 15.0
+    exit_status = None
+
     try:
         while time.monotonic() < deadline:
-            readable, _, _ = select.select([master], [], [], 0.1)
+            readable, _, _ = select.select([terminal], [], [], 0.1)
             if readable:
                 try:
-                    chunk = os.read(master, 8192)
+                    chunk = os.read(terminal, 8192)
                 except OSError:
-                    break
-                if not chunk:
-                    break
-                output.extend(chunk)
-                if len(output) > 1_000_000:
-                    del output[:-100_000]
+                    chunk = b""
+                if chunk:
+                    output.extend(chunk)
+                    if len(output) > 1_000_000:
+                        del output[:-100_000]
 
             now = time.monotonic()
             if b"CPU READER PRO" in output and now - last_quit >= 0.5:
-                os.write(master, b"q")
+                os.write(terminal, b"q")
                 sent_quit = True
                 last_quit = now
 
-            if process.poll() is not None:
+            waited, status = os.waitpid(pid, os.WNOHANG)
+            if waited == pid:
+                exit_status = os.waitstatus_to_exitcode(status)
                 break
 
-        if process.poll() is None:
-            process.kill()
-            process.wait(timeout=2)
+        if exit_status is None:
+            os.kill(pid, signal.SIGKILL)
+            _, status = os.waitpid(pid, 0)
+            exit_status = os.waitstatus_to_exitcode(status)
             raise RuntimeError("monitor did not exit after receiving q")
 
         if not sent_quit:
             raise RuntimeError("monitor did not render its expected header")
-        if process.returncode != 0:
-            raise RuntimeError(f"monitor exited with status {process.returncode}")
+        if exit_status != 0:
+            raise RuntimeError(f"monitor exited with status {exit_status}")
 
         print("htop monitor PTY smoke test passed")
         return 0
     finally:
-        if process.poll() is None:
-            process.kill()
-            process.wait(timeout=2)
-        os.close(master)
+        try:
+            os.close(terminal)
+        except OSError:
+            pass
 
 
 if __name__ == "__main__":
