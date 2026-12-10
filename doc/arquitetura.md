@@ -24,13 +24,12 @@ legada enquanto permanece compilável em modo C99.
 - **Uso — `src/cpu_usage.c`:** lê os oito primeiros contadores agregados da
   linha `cpu` em `/proc/stat`, valida todos os tokens adicionais e calcula o
   delta entre amostras por contexto.
-- **Frontend terminal — `examples/monitor.c`:** interface ncurses; consome a API pública
-  e libera cada snapshot.
+- **Frontend terminal básico — examples/monitor.c:** interface ncurses; consome a API pública e libera cada snapshot.
+- **Monitor interativo de processos — examples/htop.c:** frontend experimental ncurses que lê /proc diretamente para inventário de processos, memória e sinais. Ainda não consome uma API pública de processos; essa duplicação de parsing é dívida técnica explicitada em doc/engineering-reference.md.
 - **Frontend desktop — `examples/gtk_monitor.c`:** dashboard GTK4 que atualiza as métricas periodicamente.
 - **Pacote Debian — `packaging/` e alvo `make package-deb`:** executável, launcher, ícone e metadados AppStream.
 - **Site e manual — `site/` e `wiki/`:** guia de instalação, tutorial ilustrado e referência técnica.
-- **Validação — `tests/` e `bench/`:** fixtures determinísticas, testes de
-  concorrência/portabilidade e microbenchmark informativo.
+- **Validação — tests/ e bench/:** fixtures determinísticas para a biblioteca, testes de concorrência/portabilidade, smoke test PTY do monitor e microbenchmark informativo.
 
 ## Contratos de dados
 
@@ -123,3 +122,19 @@ cpu_info.c            cpu_usage.c          cpu_telemetry.c
 ## Contratos de auditoria
 
 A biblioteca fornece observações do sistema operacional, não atestação de hardware. Os dados podem ser omitidos, virtualizados, limitados por namespace/contêiner ou influenciados pelo kernel e firmware. Consumidores que produzem relatórios de auditoria devem registrar timestamp, plataforma, versão da biblioteca, unidade, status e fonte conhecida de cada observação. Até a API térmica estruturada ser implementada, a fonte exata do sensor não é garantida pela API pública.
+
+
+## Frontend de processos e limites atuais
+
+O monitor examples/htop.c é uma aplicação separada do núcleo. Ele enumera diretórios numéricos em /proc, interpreta /proc/<pid>/stat, consulta /proc/<pid>/status, /proc/<pid>/comm e /proc/<pid>/cmdline, e lê memória e carga a partir de /proc/meminfo e /proc/loadavg.
+
+O frontend mantém amostras anteriores para calcular CPU por processo. A identidade da amostra considera PID e starttime, reduzindo erros quando o kernel reutiliza um PID. Texto externo de argumentos e usuários é sanitizado antes de ser enviado ao terminal. A ação F9 solicita confirmação e envia SIGTERM sob as permissões do usuário atual.
+
+Limites conhecidos:
+- A enumeração pode perder processos que terminam durante a leitura.
+- A tabela tem limite de capacidade e o frontend ainda não implementa árvore, threads, afinidade, nice ou I/O por processo.
+- A métrica CPU% é derivada de contadores e do total de ticks do host; não é uma medição de hardware.
+- O monitor não deve ser executado com privilégios elevados sem necessidade.
+- O frontend tem testes de inicialização/saída em PTY, mas precisa de fixtures dedicadas para validar casos adversos do parser.
+
+A migração para uma API pública de inventário de processos é requisito para remover a duplicação de parsing e permitir múltiplos frontends consistentes.
