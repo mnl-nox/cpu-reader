@@ -9,12 +9,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-\${{ github.workflow }}-\${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   core:
-    name: \${{ matrix.compiler }} / native + ncurses
+    name: ${{ matrix.compiler }} / native + ncurses
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -22,7 +22,7 @@ jobs:
       matrix:
         compiler: [gcc, clang]
     env:
-      CC: \${{ matrix.compiler }}
+      CC: ${{ matrix.compiler }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Install monitor and test dependencies
@@ -37,7 +37,7 @@ jobs:
           python3 tests/test_htop_smoke.py
 
   quality:
-    name: \${{ matrix.check }}
+    name: ${{ matrix.check }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -47,7 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Run quality check
-        run: make \${{ matrix.check }}
+        run: make ${{ matrix.check }}
 
   arm64:
     name: gcc / arm64 runtime
