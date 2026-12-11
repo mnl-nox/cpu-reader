@@ -92,10 +92,10 @@ static void collect(void)
 {
     pid_t previous_pid = 0;
     uint64_t previous_start = 0;
-    int previous_index = 0;
     size_t i;
 
     {
+        int previous_index = 0;
         size_t total = tree_mode ? tree_count : row_count;
         for (i = 0; i < total; ++i) {
             size_t index = tree_mode ? tree_order[i] : i;
@@ -261,7 +261,7 @@ static void build_tree_order(void)
 
 static void toggle_selected_collapse(void)
 {
-    Proc *p = NULL;
+    const Proc *p = NULL;
     size_t i;
     if (!tree_mode || thread_mode) return;
     {
@@ -315,7 +315,7 @@ static void format_rate(double bytes_per_second, char *out, size_t size)
 
 static void draw(void)
 {
-    int h, w, y = 9, visible, index = 0, shown = 0;
+    int h, w;
     double load1 = system_snapshot.load.average_1m;
     double load5 = system_snapshot.load.average_5m;
     double load15 = system_snapshot.load.average_15m;
@@ -435,10 +435,10 @@ static void draw(void)
         mvprintw(7, 0, "%-7s %-8s %1s %6s %6s %8s %7s %s",
                  "PID", "USER", "S", "CPU%", "MEM%", "RSS(MB)", "PPID", "COMMAND");
     hline_at(8, w);
-    visible = h - 12;
-    if (visible < 1) visible = 1;
     {
+        int y = 9, visible = h - 12, index = 0, shown = 0;
         size_t total = tree_mode ? tree_count : row_count;
+        if (visible < 1) visible = 1;
         for (i = 0; i < total && y < h - 3; ++i) {
             size_t row = tree_mode ? tree_order[i] : i;
             int column = 0;
@@ -487,7 +487,7 @@ static void hline_at(int y, int width)
     if (width > 0) mvhline(y, 0, ACS_HLINE, width);
 }
 
-static Proc *selected_process(void)
+static const Proc *selected_process(void)
 {
     int index = 0;
     size_t i, total = tree_mode ? tree_count : row_count;
@@ -547,7 +547,7 @@ static int mutating_action_allowed(const Proc *p)
 
 static void set_selected_nice(void)
 {
-    Proc *p = selected_process();
+    const Proc *p = selected_process();
     cpu_process_error_t error;
     int value;
     if (!mutating_action_allowed(p)) return;
