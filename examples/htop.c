@@ -326,7 +326,16 @@ static int prompt_integer(const char *label, int *value)
     if (getnstr(input, (int)sizeof(input) - 1) == ERR) {
         noecho(); curs_set(0); return -1;
     }
-    noecho(); curs_set(0)static int mutating_action_allowed(const Proc *p)
+    noecho(); curs_set(0);
+    if (!input[0]) return -1;
+    errno = 0;
+    parsed = strtol(input, &end, 10);
+    if (errno || *end || parsed < INT_MIN || parsed > INT_MAX) return -1;
+    *value = (int)parsed;
+    return 0;
+}
+
+static int mutating_action_allowed(const Proc *p)
 {
     if (!p) return 0;
     if (thread_mode) {
@@ -360,9 +369,8 @@ static void set_selected_affinity(void)
     unsigned int cpus[256];
     size_t count = 0;
     char input[256] = {0}, *cursor, *end;
-    int h, width, invalid = 0;
+    int h = LINES, invalid = 0;
     if (!mutating_action_allowed(p)) return;
-    getmaxyx(stdscr, h, width);
     echo(); curs_set(1);
     mvprintw(h - 1, 0, "CPU IDs separados por virgula (ex.: 0,2; Enter cancela): ");
     clrtoeol();
