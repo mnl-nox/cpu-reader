@@ -93,7 +93,7 @@ static void collect(void)
     }
     rows = process_snapshot.processes;
     row_count = process_snapshot.process_count;
-    qsort(rows, row_count, sizeof(rows[0]), cmp_proc);
+    if (row_count > 1) qsort(rows, row_count, sizeof(rows[0]), cmp_proc);
 
     if (previous_pid > 0) {
         int index = 0;
