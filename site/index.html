@@ -58,7 +58,7 @@
 
     <section class="status-note wrap" aria-label="Estado do projeto">
       <strong>Beta em evolução.</strong>
-      <span>A API beta coleta CPU por processador lógico, RAM, swap, PSI, load average, rede e I/O de bloco. A API de processos adiciona inventário e identidade PID + starttime; árvore, threads e controles avançados seguem em implementação. Recursos planejados não são apresentados como implementados.</span>
+      <span>A API beta coleta CPU por processador lógico, RAM, swap, PSI, load average, rede e I/O de bloco. A API de processos fornece inventário, identidade PID + starttime e enumeração de threads; o monitor inclui filtros, seis ordenações e controles de sinal, nice e afinidade. Árvore expansível e layouts persistentes continuam no roadmap.</span>
     </section>
 
     <section class="section wrap" id="recursos" aria-labelledby="features-title">
@@ -73,7 +73,7 @@
         <article>
           <span class="number">02</span>
           <h3>Monitor de terminal</h3>
-          <p>Monitor ncurses com CPU por núcleo, RAM/swap, PSI, load average, rede e I/O, além de tabela experimental de processos com filtro, ordenação e SIGTERM confirmado.</p>
+          <p>Monitor ncurses com CPU por núcleo, RAM/swap, PSI, load average, rede e I/O; inventário de processos/threads, seis ordenações, filtro, colunas estendidas e ações de sinal/nice/afinidade com confirmação ou permissões do kernel.</p>
         </article>
         <article>
           <span class="number">03</span>
@@ -109,8 +109,15 @@ make htop
 ./build/cpu-reader-htop</code></pre>
           </article>
         </div>
-        <p class="small-note">O monitor de processos ainda não oferece paridade completa com htop. Árvore, threads e controles avançados de processo fazem parte da etapa seguinte.</p>
+        <p class="small-note">O monitor de processos ainda não oferece paridade completa com htop. Árvore expansível, navegação de busca avançada e layouts de colunas persistentes permanecem pendentes.</p>
       </div>
+    </section>
+
+    <section class="section wrap" aria-labelledby="containers-title">
+      <p class="eyebrow">VALIDAÇÃO REPRODUZÍVEL</p>
+      <h2 id="containers-title">Docker, Podman e Kubernetes.</h2>
+      <p>O repositório inclui um Containerfile multi-stage, uma imagem de testes, uma imagem runtime não privilegiada e um Job Kubernetes de validação. O workflow automatiza execução em Docker, Podman e kind. O Job valida o container e não solicita acesso ao procfs do host.</p>
+      <p><a href="https://github.com/mnl-nox/cpu-reader/blob/main/VALIDATION.md">Consulte os comandos e critérios de validação ↗</a></p>
     </section>
 
     <section class="section wrap" id="documentacao" aria-labelledby="docs-title">
