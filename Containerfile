@@ -23,7 +23,7 @@ CMD ["sh", "-lc", "make test && make htop && python3 tests/test_htop_smoke.py &&
 FROM debian:bookworm-slim AS runtime
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libncursesw6 \
+    && apt-get install -y --no-install-recommends libncurses6 libncursesw6 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=test /workspace/build/cpu-reader-htop /usr/local/bin/cpu-reader-htop
 USER 65532:65532
