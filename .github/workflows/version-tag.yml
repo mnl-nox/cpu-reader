@@ -125,7 +125,17 @@ jobs:
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo "GitHub Release $RELEASE_TAG already exists."
           else
-            gh release create "$RELEASE_TAG" --generate-notes --verify-tag
+            notes_file="$(mktemp)"
+            awk '
+              /^## \[Unreleased\]/ { active = 1; next }
+              /^## \[/ && active { exit }
+              active { print }
+            ' CHANGELOG.md > "$notes_file"
+            if [ -s "$notes_file" ]; then
+              gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --notes-file "$notes_file" --verify-tag
+            else
+              gh release create "$RELEASE_TAG" --generate-notes --verify-tag
+            fi
           fi
  | sort -V | tail -n 1 || true)"
           if [ -n "$existing_tag" ]; then
