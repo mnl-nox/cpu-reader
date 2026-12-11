@@ -3,4 +3,7 @@
 .vscode
 build
 libcpu.a
+*.o
+*.a
+*.deb
 *.log
