@@ -3,6 +3,17 @@
 ## [Unreleased]
 
 ### Added
+- Added Docker/Podman-compatible multi-stage Containerfile with a reproducible test image and a non-root runtime image.
+- Added a least-privilege Kubernetes validation Job and CI workflow that runs functional, PTY and static-analysis gates through Docker, Podman and kind.
+- Added thread-view toggle, extended process columns, six sort keys, confirmed signal selection, nice adjustment and CPU-affinity controls to the ncurses process monitor.
+- Preserved the selected process across refreshes using PID + starttime identity.
+
+### Fixed
+- Declared the procfs task directory iterator as a pointer to const to satisfy Cppcheck.
+- Revalidated PID + starttime after opening a pidfd and before sending a signal, closing the PID-reuse window between the initial check and pidfd acquisition.
+
+
+### Added
 - Introduced the beta process inventory API in `cpu_process.h` with PID + starttime identity, process CPU/memory metrics, UID/state/PPID/nice/thread count, and guarded signal/nice/affinity operations.
 - Added deterministic process fixtures for comm parsing, cmdline, UID, memory, CPU deltas, PID reuse and stale-identity action rejection.
 
