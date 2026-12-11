@@ -15,7 +15,7 @@ concurrency:
 jobs:
   tag-version:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       actions: read
       contents: write
@@ -25,6 +25,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+
       - name: Wait for required validation workflows
         env:
           GH_TOKEN: ${{ github.token }}
@@ -38,9 +39,7 @@ jobs:
             pending=false
             failed=false
             for workflow in "Continuous integration" "Linux distribution audit" "Container and Kubernetes validation"; do
-              state="$(jq -r --arg name "$workflow" \
-                '[.[] | select(.name == $name)] | if length == 0 then "missing" else (sort_by(.createdAt) | last | (.status + ":" + (.conclusion // ""))) end' \
-                <<< "$runs")"
+              state="$(jq -r --arg name "$workflow" '[.[] | select(.name == $name)] | if length == 0 then "missing" else (sort_by(.createdAt) | last | (.status + ":" + (.conclusion // ""))) end' <<< "$runs")"
               case "$state" in
                 completed:success) ;;
                 completed:*)
@@ -66,6 +65,7 @@ jobs:
             echo "Required validation did not finish successfully for $TARGET_SHA."
             exit 1
           fi
+
       - name: Create semantic version tag for conventional commit
         id: create-version
         env:
@@ -84,9 +84,14 @@ jobs:
             exit 0
           fi
 
-          existing_tag="$(git tag --points-at "$TARGET_SHA" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+
+          existing_tag="$(git tag --points-at "$TARGET_SHA" | grep -E '^v[0-9]+[.][0-9]+[.][0-9]+$' | sort -V | tail -n 1 || true)"
+          if [ -n "$existing_tag" ]; then
+            echo "A stable version tag already points at $TARGET_SHA: $existing_tag"
+            echo "tag=$existing_tag" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
 
-          latest_tag="$(git tag --list | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)"
+          latest_tag="$(git tag --list | grep -E '^v[0-9]+[.][0-9]+[.][0-9]+$' | sort -V | tail -n 1 || true)"
           if [ -n "$latest_tag" ]; then
             version="$(printf '%s' "$latest_tag" | sed 's/^v//')"
           else
@@ -127,8 +132,8 @@ jobs:
           else
             notes_file="$(mktemp)"
             awk '
-              /^## \[Unreleased\]/ { active = 1; next }
-              /^## \[/ && active { exit }
+              index($0, "## [Unreleased]") == 1 { active = 1; next }
+              index($0, "## [") == 1 && active { exit }
               active { print }
             ' CHANGELOG.md > "$notes_file"
             if [ -s "$notes_file" ]; then
@@ -137,33 +142,3 @@ jobs:
               gh release create "$RELEASE_TAG" --generate-notes --verify-tag
             fi
           fi
- | sort -V | tail -n 1 || true)"
-          if [ -n "$existing_tag" ]; then
-            echo "A stable version tag already points at $TARGET_SHA: $existing_tag"
-            echo "tag=$existing_tag" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          latest_tag="$(git tag --list | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)"
-          if [ -n "$latest_tag" ]; then
-            version="$(printf '%s' "$latest_tag" | sed 's/^v//')"
-          else
-            version="0.0.0"
-          fi
-
-          IFS='.' read -r major minor patch <<< "$version"
-          case "$bump" in
-            minor)
-              minor=$((minor + 1))
-              patch=0
-              ;;
-            patch)
-              patch=$((patch + 1))
-              ;;
-          esac
-
-          printf -v new_tag 'v%d.%d.%d' "$major" "$minor" "$patch"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$new_tag" -m "Release $new_tag" "$TARGET_SHA"
-          git push origin "$new_tag"
