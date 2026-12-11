@@ -1,0 +1,69 @@
+name: Container and Kubernetes validation
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  containers-and-kubernetes:
+    name: Docker + Podman + kind/Kubernetes
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build and run with Docker
+        run: |
+          docker build --pull --file Containerfile --target test --tag cpu-reader:test .
+          docker run --rm cpu-reader:test
+
+      - name: Install Podman
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman
+
+      - name: Build and run with Podman
+        run: |
+          podman build --pull=always --file Containerfile --target test --tag localhost/cpu-reader:test .
+          podman run --rm --security-opt=no-new-privileges localhost/cpu-reader:test
+
+      - name: Install kind and kubectl
+        run: |
+          sudo curl -fsSLo /usr/local/bin/kind https://kind.sigs.k8s.io/dl/v0.26.0/kind-linux-amd64
+          sudo curl -fsSLo /usr/local/bin/kubectl https://dl.k8s.io/release/v1.32.0/bin/linux/amd64/kubectl
+          sudo chmod 0755 /usr/local/bin/kind /usr/local/bin/kubectl
+          kind version
+          kubectl version --client
+
+      - name: Build image for Kubernetes
+        run: docker build --file Containerfile --target test --tag cpu-reader:test .
+
+      - name: Create local Kubernetes cluster
+        run: kind create cluster --name cpu-reader --image kindest/node:v1.32.0 --wait 120s
+
+      - name: Load image and execute Kubernetes validation Job
+        run: |
+          kind load docker-image cpu-reader:test --name cpu-reader
+          kubectl apply -f deploy/kubernetes/validation-job.yaml
+          kubectl wait --namespace cpu-reader --for=condition=complete job/cpu-reader-validation --timeout=300s
+          kubectl logs --namespace cpu-reader job/cpu-reader-validation
+
+      - name: Collect Kubernetes diagnostics on failure
+        if: failure()
+        run: |
+          kubectl get pods,jobs -A -o wide || true
+          kubectl describe job/cpu-reader-validation -n cpu-reader || true
+          kubectl logs job/cpu-reader-validation -n cpu-reader --all-containers=true || true
+
+      - name: Delete local Kubernetes cluster
+        if: always()
+        run: kind delete cluster --name cpu-reader || true
