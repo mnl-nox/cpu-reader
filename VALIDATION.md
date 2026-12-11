@@ -40,7 +40,7 @@ make htop
 python3 tests/test_htop_smoke.py
 ~~~
 
-O smoke test cria um pseudo-terminal, confirma que o monitor renderiza o cabeçalho e envia a tecla de saída. Ele valida inicialização e encerramento, não a correção de todas as métricas nem o fluxo manual de teclas. Testes de parser com fixtures de procfs ainda são necessários.
+O smoke test cria um pseudo-terminal, confirma que o monitor renderiza o cabeçalho, alterna árvore/expand-collapse, thread view, colunas estendidas e ordenação, e envia a tecla de saída. Ele valida inicialização e encerramento, não a correção de todas as métricas nem o fluxo manual de teclas. Testes de parser com fixtures de procfs ainda são necessários.
 
 ## Frontend GTK4 e pacote Debian
 
