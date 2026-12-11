@@ -118,6 +118,14 @@ static int matches(const Proc *p)
            strstr(pid, filter_text) || strstr(p->name, filter_text);
 }
 
+static size_t filtered_count(void)
+{
+    size_t i, count = 0;
+    for (i = 0; i < row_count; ++i)
+        if (matches(&rows[i])) ++count;
+    return count;
+}
+
 static void format_rate(double bytes_per_second, char *out, size_t size)
 {
     const char *units[] = {"B/s", "KiB/s", "MiB/s", "GiB/s"};
@@ -304,7 +312,7 @@ static void prompt_filter(void)
     int h, w, c, n = 0;
     char value[sizeof(filter_text)] = {0};
     getmaxyx(stdscr, h, w);
-    echo(); curs_set(1);
+    timeout(-1); echo(); curs_set(1);
     mvprintw(h - 1, 0, "Filter: ");
     while ((c = getch()) != '\n' && c != KEY_ENTER && c != 27) {
         if (c == KEY_BACKSPACE || c == 127 || c == 8) { if (n) value[--n] = '\0'; }
@@ -312,7 +320,7 @@ static void prompt_filter(void)
         move(h - 1, 8); clrtoeol(); addnstr(value, w - 9); refresh();
     }
     if (c != 27) snprintf(filter_text, sizeof(filter_text), "%s", value);
-    noecho(); curs_set(0); selected = first_row = 0;
+    noecho(); curs_set(0); timeout(REFRESH_MS); selected = first_row = 0;
 }
 
 static int prompt_integer(const char *label, int *value)
@@ -320,13 +328,13 @@ static int prompt_integer(const char *label, int *value)
     char input[32] = {0}, *end;
     long parsed;
     int h = LINES;
-    echo(); curs_set(1);
+    timeout(-1); echo(); curs_set(1);
     mvprintw(h - 1, 0, "%s", label);
     clrtoeol();
     if (getnstr(input, (int)sizeof(input) - 1) == ERR) {
-        noecho(); curs_set(0); return -1;
+        noecho(); curs_set(0); timeout(REFRESH_MS); return -1;
     }
-    noecho(); curs_set(0);
+    noecho(); curs_set(0); timeout(REFRESH_MS);
     if (!input[0]) return -1;
     errno = 0;
     parsed = strtol(input, &end, 10);
@@ -371,13 +379,13 @@ static void set_selected_affinity(void)
     char input[256] = {0}, *cursor, *end;
     int h = LINES, invalid = 0;
     if (!mutating_action_allowed(p)) return;
-    echo(); curs_set(1);
+    timeout(-1); echo(); curs_set(1);
     mvprintw(h - 1, 0, "CPU IDs separados por virgula (ex.: 0,2; Enter cancela): ");
     clrtoeol();
     if (getnstr(input, (int)sizeof(input) - 1) == ERR || !input[0]) {
-        noecho(); curs_set(0); return;
+        noecho(); curs_set(0); timeout(REFRESH_MS); return;
     }
-    noecho(); curs_set(0);
+    noecho(); curs_set(0); timeout(REFRESH_MS);
     cursor = input;
     while (*cursor && count < sizeof(cpus) / sizeof(cpus[0])) {
         unsigned long id;
@@ -388,8 +396,10 @@ static void set_selected_affinity(void)
         cpus[count++] = (unsigned int)id;
         cursor = end;
         while (*cursor == ' ' || *cursor == '\t') ++cursor;
-        if (*cursor == ',') ++cursor;
-        else if (*cursor) { invalid = 1; break; }
+        if (*cursor == ',') {
+            ++cursor;
+            if (!*cursor) { invalid = 1; break; }
+        } else if (*cursor) { invalid = 1; break; }
     }
     if (*cursor || count == 0) invalid = 1;
     if (invalid) {
@@ -416,11 +426,11 @@ static void terminate_selected(void)
         mvprintw(LINES - 1, 0, "Sinal nao permitido nesta interface.");
         refresh(); napms(900); return;
     }
-    echo(); curs_set(1);
+    timeout(-1); echo(); curs_set(1);
     mvprintw(LINES - 1, 0, "Enviar sinal %d ao PID %ld (%s)? [y/N] ",
              signal_number, (long)p->pid, p->name);
     ch = getch();
-    noecho(); curs_set(0);
+    noecho(); curs_set(0); timeout(REFRESH_MS);
     if (ch != 'y' && ch != 'Y') return;
     if (cpu_process_send_signal(p->pid, p->starttime_ticks, signal_number, &error) != 0)
         mvprintw(LINES - 1, 0, "Sinal PID %ld: %s", (long)p->pid, error.message);
@@ -443,8 +453,12 @@ int main(void)
     timeout(REFRESH_MS);
     while (1) {
         int key;
+        size_t visible_count;
         collect();
-        if (selected >= (int)row_count) selected = row_count ? (int)row_count - 1 : 0;
+        visible_count = filtered_count();
+        if (selected >= (int)visible_count)
+            selected = visible_count ? (int)visible_count - 1 : 0;
+        if (first_row > selected) first_row = selected;
         draw();
         key = getch();
         if (key == 'q' || key == KEY_F(10)) break;
