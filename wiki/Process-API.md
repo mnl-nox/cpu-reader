@@ -79,9 +79,23 @@ A API fornece:
 - `cpu_process_set_nice(pid, starttime_ticks, nice, error)`
 - `cpu_process_set_affinity(pid, starttime_ticks, cpu_ids, count, error)`
 
-Cada operação valida a identidade PID + starttime antes da ação. Sinais usam pidfd quando o kernel oferece suporte. Em kernels sem pidfd, o fallback faz nova verificação antes de `kill()`, mas ainda existe uma pequena janela de corrida entre verificação e syscall. `setpriority` e `sched_setaffinity` também dependem das permissões normais do kernel e não são operações atômicas com a verificação de identidade.
+Cada operação valida a identidade PID + starttime antes da ação. Sinais usam pidfd quando o kernel oferece suporte. Após abrir o pidfd, a API revalida PID + starttime antes de enviar o sinal; o pidfd então fixa a identidade do processo mesmo se o PID for reutilizado. Em kernels sem pidfd, o fallback faz nova verificação antes de `kill()`, mas ainda existe uma pequena janela de corrida entre verificação e syscall. `setpriority` e `sched_setaffinity` também dependem das permissões normais do kernel e não são operações atômicas com a verificação de identidade.
 
 A biblioteca nunca eleva privilégios, não executa shell e não envia sinais automaticamente. A UI deve pedir confirmação para ações destrutivas e mostrar claramente erros EPERM/EACCES.
+
+## Interface ncurses
+
+O frontend `make htop` consome esta API pública. Teclas implementadas:
+- `F5`: alterna a árvore hierárquica de processos; `Space` expande/recolhe os descendentes do processo selecionado.
+- `t`: alterna entre processos e tarefas/threads (TID/TGID).
+- `F6`: alterna ordenação por CPU, memória, PID, usuário, nice e CPU ticks acumulados.
+- `c`: alterna colunas padrão/estendidas (nice, threads e CPU ticks).
+- `/`: filtro por comando, usuário, nome ou PID.
+- `F7`: altera nice dentro de -20..19.
+- `F8`: define uma lista de CPUs para afinidade.
+- `F9`: seleciona SIGTERM, SIGINT ou SIGKILL e exige confirmação explícita.
+
+Ações mutáveis ficam desabilitadas no modo threads. O kernel continua sendo a autoridade final para permissões; a interface não eleva privilégios. A árvore é montada a partir de PPID, preserva processos órfãos/inacessíveis como raízes e ordena irmãos pelo critério ativo. A seleção é preservada entre refreshes por PID + starttime, evitando que uma mudança na ordenação selecione silenciosamente outro processo.
 
 ## Segurança e limites
 

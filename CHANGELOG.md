@@ -3,11 +3,22 @@
 ## [Unreleased]
 
 ### Added
+- Added Docker/Podman-compatible multi-stage Containerfile with a reproducible test image and a non-root runtime image.
+- Added a least-privilege Kubernetes validation Job and CI workflow that runs functional, PTY and static-analysis gates through Docker, Podman and kind.
+- Added hierarchical process-tree view with expand/collapse, thread-view toggle, extended process columns, six sort keys, confirmed signal selection, nice adjustment and CPU-affinity controls to the ncurses process monitor.
+- Preserved the selected process across refreshes using PID + starttime identity.
+
+### Fixed
+- Declared the procfs task directory iterator as a pointer to const to satisfy Cppcheck.
+- Revalidated PID + starttime after opening a pidfd and before sending a signal, closing the PID-reuse window between the initial check and pidfd acquisition.
+
+
+### Added
 - Introduced the beta process inventory API in `cpu_process.h` with PID + starttime identity, process CPU/memory metrics, UID/state/PPID/nice/thread count, and guarded signal/nice/affinity operations.
 - Added deterministic process fixtures for comm parsing, cmdline, UID, memory, CPU deltas, PID reuse and stale-identity action rejection.
 
 ### Changed
-- Migrated the ncurses process table from its private `/proc` parser to the public process API; process tree, individual thread enumeration and advanced controls remain in progress.
+- Migrated the ncurses process table from its private `/proc` parser to the public process API. The current Unreleased section records the subsequently delivered process tree, thread view and interactive controls.
 
 ### Added
 - Added an experimental, additive C API for per-logical-CPU utilization, per-CPU cpufreq when exported, CPU/package thermal observation, RAM/swap, PSI, load average and runnable task counts, per-interface RX/TX counters and rates, and per-block-device read/write counters and rates.

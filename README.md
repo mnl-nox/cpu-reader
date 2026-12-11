@@ -43,11 +43,21 @@ The core library does not depend on ncurses or GTK4.
 - Independent sampling contexts and documented ownership/concurrency contracts.
 - Functional, platform and concurrency tests, sanitizer/hardening targets and Debian packaging.
 
-### Experimental process monitor
+### Interactive process monitor
 
-The examples/htop.c frontend uses the public system telemetry and process APIs. It provides PID, PPID, user, state, CPU%, memory%, RSS/VSZ, nice and thread count, with filtering, sorting and identity-checked SIGTERM. The process API is beta; process tree, individual thread view, configurable columns and advanced signal/nice/affinity controls are still being implemented.
+The `examples/htop.c` frontend consumes the public beta process API and system telemetry API. Implemented controls include:
 
-This frontend is **not yet backed by a public process-telemetry API** and is not full feature parity with htop. Process tree, thread view, configurable columns and a public process-telemetry API remain planned work. See the [engineering comparison](doc/engineering-reference.md).
+- Process inventory with PID, PPID, UID/user, state, CPU%, memory%, RSS/VSZ, nice and thread count.
+- Hierarchical process tree with expand/collapse (`F5` / Space), plus per-thread enumeration mode (`t`) with TID/TGID identity preserved by the API.
+- CPU, memory, PID, user, nice and accumulated CPU-tick sorting (F6).
+- Default and extended process columns (`c`).
+- Substring filtering across command, user, name and PID (`/`).
+- Explicitly confirmed signal delivery (F9; SIGTERM, SIGINT or SIGKILL).
+- Nice adjustment (F7) and CPU-affinity selection (F8), subject to kernel permissions.
+- Selection continuity across refreshes using PID + starttime identity.
+- System telemetry: logical CPU usage, RAM/swap, load, temperature when exposed, PSI, network and block-device rates.
+
+The process API and ABI remain beta. The frontend is not yet full feature parity with htop: persisted user-defined column layouts, richer search navigation, and complete keyboard/help configuration remain outstanding. Actions are disabled in thread view. See the [engineering comparison](doc/engineering-reference.md) and [Process API contract](wiki/Process-API.md).
 
 ## Quick start
 
@@ -88,7 +98,7 @@ make htop
 ./build/cpu-reader-htop
 ~~~
 
-Keys: ↑/↓ select, / filter, F6 cycle CPU/MEM/PID sorting, F9 request SIGTERM after confirmation, and q/F10 quit.
+Keys: ↑/↓ select, F5 tree view, Space expand/collapse, / filter, F6 cycle six sort keys, t toggle thread view, c toggle extended columns, F7 adjust nice, F8 set CPU affinity, F9 choose and confirm a signal, and q/F10 quit.
 
 The process monitor runs without root. The kernel enforces the caller's normal permissions for process signals.
 
@@ -186,6 +196,28 @@ Normal read operations should not require root. Do not run the monitor with elev
 Values read from procfs/sysfs are observations supplied by the kernel and current execution environment. They do not cryptographically prove hardware, firmware or operating-system integrity. Containers and virtual machines can expose partial or virtualized views.
 
 Diagnostic output can reveal CPU model, feature flags, topology, kernel details and sensor paths. Redact hostnames, identifiers and unnecessary machine details before publishing logs or issue attachments. Report vulnerabilities using [SECURITY.md](SECURITY.md), not a public issue.
+
+## Container validation
+
+The same test image is used by Docker, Podman and the Kubernetes validation Job. It builds the C library and ncurses monitor, executes functional/PTY tests and runs Cppcheck.
+
+~~~sh
+# Docker
+docker build -f Containerfile --target test -t cpu-reader:test .
+docker run --rm cpu-reader:test
+
+# Podman
+podman build -f Containerfile --target test -t cpu-reader:test .
+podman run --rm cpu-reader:test
+
+# Kubernetes (requires an existing cluster and a locally loadable image)
+kind load docker-image cpu-reader:test
+kubectl apply -f deploy/kubernetes/validation-job.yaml
+kubectl wait -n cpu-reader --for=condition=complete job/cpu-reader-validation --timeout=300s
+kubectl logs -n cpu-reader job/cpu-reader-validation
+~~~
+
+The Kubernetes manifest is a non-privileged validation Job, not a production deployment or host-level monitor DaemonSet. It does not request host PID, host procfs, elevated capabilities or a service-account token. Containerized telemetry therefore describes the container's visible procfs/cgroup namespace, not necessarily the host.
 
 ## Validation
 

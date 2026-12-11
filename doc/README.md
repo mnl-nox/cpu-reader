@@ -11,6 +11,7 @@ Este índice organiza a documentação por tarefa e identifica a fonte de verdad
 - [Referência da API C](../wiki/API.md) — funções, ownership e concorrência.
 - [API de diagnóstico](../wiki/Diagnostic-API.md) — estados, erros e proveniência.
 - [API de telemetria do sistema](../wiki/System-Telemetry-API.md) — snapshots, CPU lógica, RAM, PSI, rede e I/O de bloco.
+- [API pública de processos](../wiki/Process-API.md) — inventário, threads, identidade PID + starttime e ações com verificação.
 - [Guia de QA, validação e relatórios](qa-and-reporting.md) — como testar e registrar evidências.
 
 ## Especificação técnica
@@ -30,7 +31,7 @@ Este índice organiza a documentação por tarefa e identifica a fonte de verdad
 - [Diagnóstico de hardware e limites de confiança](diagnostico-hardware.md)
 - [Matriz de suporte Linux](support-matrix.md)
 - [Política de segurança](../SECURITY.md)
-- [Guia de validação local e CI](../VALIDATION.md)
+- [Guia de validação local e CI](../VALIDATION.md) — GCC/Clang, sanitizers, Cppcheck, Docker, Podman e Kubernetes.
 - [Segurança de workflows e cadeia de fornecimento](ci-cd-security.md)
 
 ## Operação e contribuição

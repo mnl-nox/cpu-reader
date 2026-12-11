@@ -575,7 +575,7 @@ int cpu_system_collect(cpu_system_context_t *context,const cpu_system_options_t 
     {
         const char *thermal_root = env_path("CPU_READER_THERMAL_PATH", "/sys/class/thermal");
         const char *override = getenv("CPU_READER_CPU_TEMP_PATH");
-        char path[512], type_path[512], type[128], value[64];
+        char path[512], value[64];
         FILE *tf = NULL, *vf = NULL;
         int found = 0;
         if (override && *override) {
@@ -590,6 +590,7 @@ int cpu_system_collect(cpu_system_context_t *context,const cpu_system_options_t 
             }
             if (vf) fclose(vf);
         } else {
+            char type_path[512], type[128];
             unsigned int zone;
             for (zone = 0; zone < 256 && !found; ++zone) {
                 snprintf(type_path, sizeof(type_path), "%s/thermal_zone%u/type", thermal_root, zone);

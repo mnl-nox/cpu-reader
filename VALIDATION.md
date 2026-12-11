@@ -40,7 +40,7 @@ make htop
 python3 tests/test_htop_smoke.py
 ~~~
 
-O smoke test cria um pseudo-terminal, confirma que o monitor renderiza o cabeçalho e envia a tecla de saída. Ele valida inicialização e encerramento, não a correção de todas as métricas nem o fluxo manual de teclas. Testes de parser com fixtures de procfs ainda são necessários.
+O smoke test cria um pseudo-terminal, confirma que o monitor renderiza o cabeçalho, alterna árvore/expand-collapse, thread view, colunas estendidas e ordenação, e envia a tecla de saída. Ele valida inicialização e encerramento, não a correção de todas as métricas nem o fluxo manual de teclas. Testes de parser com fixtures de procfs ainda são necessários.
 
 ## Frontend GTK4 e pacote Debian
 
@@ -58,6 +58,39 @@ cpu-reader --help
 ~~~
 
 O teste de UI deve ser executado em ambiente com servidor gráfico ou Xvfb. A inspeção manual deve confirmar que o uso agregado é atualizado, que os dados indisponíveis são indicados claramente e que a janela permanece utilizável em resoluções menores.
+
+## Docker, Podman e Kubernetes
+
+O arquivo `Containerfile` define dois estágios:
+- `test`: compiladores, ncurses, Python e Cppcheck; compila o projeto e executa testes funcionais, PTY e análise estática.
+- `runtime`: imagem Debian mínima com o monitor ncurses e usuário numérico não privilegiado.
+
+Execute localmente:
+
+~~~sh
+# Docker
+docker build -f Containerfile --target test -t cpu-reader:test .
+docker run --rm cpu-reader:test
+docker build -f Containerfile --target runtime -t cpu-reader:runtime .
+docker run --rm --entrypoint /usr/bin/ldd cpu-reader:runtime /usr/local/bin/cpu-reader-htop
+
+# Podman
+podman build -f Containerfile --target test -t cpu-reader:test .
+podman run --rm cpu-reader:test
+podman build -f Containerfile --target runtime -t cpu-reader:runtime .
+podman run --rm --entrypoint /usr/bin/ldd cpu-reader:runtime /usr/local/bin/cpu-reader-htop
+~~~
+
+Para Kubernetes, carregue a imagem de testes em um cluster local (ex.: kind) e execute o Job:
+
+~~~sh
+kind load docker-image cpu-reader:test
+kubectl apply -f deploy/kubernetes/validation-job.yaml
+kubectl wait -n cpu-reader --for=condition=complete job/cpu-reader-validation --timeout=300s
+kubectl logs -n cpu-reader job/cpu-reader-validation
+~~~
+
+O workflow `.github/workflows/container-validation.yml` automatiza Docker, Podman e um cluster kind/Kubernetes. O Job não usa `hostPID`, `hostPath`, capabilities adicionais nem token de ServiceAccount. Ele valida a biblioteca e o frontend dentro do namespace/container; **não** valida telemetria do host físico nem é um DaemonSet de monitoramento de nós. Para observabilidade do host em Kubernetes, será necessário um deployment separado com política explícita de acesso a procfs/cgroups e revisão de segurança.
 
 ## Critérios de aceitação
 

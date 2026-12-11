@@ -593,7 +593,7 @@ int cpu_process_collect(cpu_process_context_t *context,
         } else {
             char task_path[PATH_MAX];
             DIR *tasks;
-            struct dirent *task;
+            const struct dirent *task;
             if (snprintf(task_path, sizeof(task_path), "%s/%ld/task",
                          context->proc_root, value) >= (int)sizeof(task_path)) {
                 partial = 1;
@@ -684,8 +684,16 @@ int cpu_process_send_signal(pid_t pid, uint64_t starttime_ticks,
     {
         int pidfd = (int)syscall(SYS_pidfd_open, pid, 0);
         if (pidfd >= 0) {
-            int result = (int)syscall(SYS_pidfd_send_signal, pidfd,
-                                      signal_number, NULL, 0);
+            int result;
+            /* Revalidate after pidfd_open: the PID may have been reused
+             * between the initial /proc check and opening the pidfd. Once
+             * opened, the pidfd pins the referenced task against PID reuse. */
+            if (verify_live_identity(pid, starttime_ticks, error) != 0) {
+                close(pidfd);
+                return -1;
+            }
+            result = (int)syscall(SYS_pidfd_send_signal, pidfd,
+                                 signal_number, NULL, 0);
             int saved_errno = errno;
             close(pidfd);
             if (result == 0) {

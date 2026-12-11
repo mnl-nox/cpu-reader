@@ -2,6 +2,22 @@
 
 Este guia descreve a compilação local, os testes, o frontend GTK4 e o pacote Debian. Para uma introdução guiada, consulte o [tutorial](wiki/Tutorial.md).
 
+## Docker e Podman
+
+O `Containerfile` compila e testa o projeto no estágio `test`, e produz uma imagem `runtime` mínima para o monitor ncurses:
+
+~~~sh
+docker build -f Containerfile --target test -t cpu-reader:test .
+docker run --rm cpu-reader:test
+docker build -f Containerfile --target runtime -t cpu-reader:runtime .
+
+podman build -f Containerfile --target test -t cpu-reader:test .
+podman run --rm cpu-reader:test
+podman build -f Containerfile --target runtime -t cpu-reader:runtime .
+~~~
+
+A imagem de runtime executa como UID/GID 65532 e não recebe capabilities extras. Em containers, CPU, memória, sensores e processos representam apenas o que o namespace e o cgroup expõem.
+
 ## Dependências
 
 Base para biblioteca e testes:
