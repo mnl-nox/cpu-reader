@@ -39,7 +39,7 @@ def main() -> int:
             if b"CPU READER PRO" in output and not sent_controls:
                 # Exercise thread mode, extended columns, CPU/MEM/PID sorting,
                 # then quit. No mutating action is sent to a real process.
-                os.write(terminal, b"tc\x1b[17~q")
+                os.write(terminal, b"\x1b[15~ tc\x1b[17~q")
                 sent_controls = True
 
             waited, status = os.waitpid(pid, os.WNOHANG)
