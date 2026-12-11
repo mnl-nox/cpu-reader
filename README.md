@@ -48,7 +48,7 @@ The core library does not depend on ncurses or GTK4.
 The `examples/htop.c` frontend consumes the public beta process API and system telemetry API. Implemented controls include:
 
 - Process inventory with PID, PPID, UID/user, state, CPU%, memory%, RSS/VSZ, nice and thread count.
-- Per-thread enumeration mode (`t`), with TID/TGID identity preserved by the API.
+- Hierarchical process tree with expand/collapse (`F5` / Space), plus per-thread enumeration mode (`t`) with TID/TGID identity preserved by the API.
 - CPU, memory, PID, user, nice and accumulated CPU-tick sorting (F6).
 - Default and extended process columns (`c`).
 - Substring filtering across command, user, name and PID (`/`).
@@ -57,7 +57,7 @@ The `examples/htop.c` frontend consumes the public beta process API and system t
 - Selection continuity across refreshes using PID + starttime identity.
 - System telemetry: logical CPU usage, RAM/swap, load, temperature when exposed, PSI, network and block-device rates.
 
-The process API and ABI remain beta. The frontend is not yet full feature parity with htop: process-tree expand/collapse, persisted user-defined column layouts, richer search navigation, and complete keyboard/help configuration remain outstanding. Actions are disabled in thread view. See the [engineering comparison](doc/engineering-reference.md) and [Process API contract](wiki/Process-API.md).
+The process API and ABI remain beta. The frontend is not yet full feature parity with htop: persisted user-defined column layouts, richer search navigation, and complete keyboard/help configuration remain outstanding. Actions are disabled in thread view. See the [engineering comparison](doc/engineering-reference.md) and [Process API contract](wiki/Process-API.md).
 
 ## Quick start
 
@@ -98,7 +98,7 @@ make htop
 ./build/cpu-reader-htop
 ~~~
 
-Keys: ↑/↓ select, / filter, F6 cycle six sort keys, t toggle thread view, c toggle extended columns, F7 adjust nice, F8 set CPU affinity, F9 choose and confirm a signal, and q/F10 quit.
+Keys: ↑/↓ select, F5 tree view, Space expand/collapse, / filter, F6 cycle six sort keys, t toggle thread view, c toggle extended columns, F7 adjust nice, F8 set CPU affinity, F9 choose and confirm a signal, and q/F10 quit.
 
 The process monitor runs without root. The kernel enforces the caller's normal permissions for process signals.
 
