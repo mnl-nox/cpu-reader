@@ -319,24 +319,14 @@ static int prompt_integer(const char *label, int *value)
 {
     char input[32] = {0}, *end;
     long parsed;
-    int h, width;
-    getmaxyx(stdscr, h, width);
+    int h = LINES;
     echo(); curs_set(1);
     mvprintw(h - 1, 0, "%s", label);
     clrtoeol();
     if (getnstr(input, (int)sizeof(input) - 1) == ERR) {
         noecho(); curs_set(0); return -1;
     }
-    noecho(); curs_set(0);
-    if (!input[0]) return -1;
-    errno = 0;
-    parsed = strtol(input, &end, 10);
-    if (errno || *end || parsed < INT_MIN || parsed > INT_MAX) return -1;
-    *value = (int)parsed;
-    return 0;
-}
-
-static int mutating_action_allowed(const Proc *p)
+    noecho(); curs_set(0)static int mutating_action_allowed(const Proc *p)
 {
     if (!p) return 0;
     if (thread_mode) {
