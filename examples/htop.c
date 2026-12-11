@@ -147,14 +147,15 @@ static void draw(void)
     char cpu_line[1024], net_rx_text[32], net_tx_text[32];
     char disk_read_text[32], disk_write_text[32];
     size_t i, used = 0;
+    size_t displayed_count = filtered_count();
     getmaxyx(stdscr, h, w);
     erase();
     mvprintw(0, 0, "CPU READER PRO  |  Linux process monitor");
     if (system_snapshot.cpu_metric.status == CPU_TELEMETRY_OK &&
         system_snapshot.load.metric.status == CPU_TELEMETRY_OK)
-        mvprintw(1, 0, "CPU: %.1f%%  Load: %.2f %.2f %.2f  Processes: %lu",
+        mvprintw(1, 0, "CPU: %.1f%%  Load: %.2f %.2f %.2f  Entries: %lu",
                  system_snapshot.cpu_metric.value, load1, load5, load15,
-                 (unsigned long)row_count);
+                 (unsigned long)displayed_count);
     else if (system_snapshot.cpu_metric.status == CPU_TELEMETRY_OK)
         mvprintw(1, 0, "CPU: %.1f%%  Load: unavailable  Processes: %lu",
                  system_snapshot.cpu_metric.value, (unsigned long)row_count);
@@ -288,7 +289,7 @@ static void draw(void)
     }
     mvhline(h - 2, 0, ACS_HLINE, w);
     mvprintw(h - 1, 0, "F6 Sort  t Threads  c Columns  / Filter  F7 Nice  F8 Affinity  F9 Signal  q Quit | %d/%lu",
-             selected + 1, (unsigned long)row_count);
+             selected + 1, (unsigned long)displayed_count);
     refresh();
 }
 
