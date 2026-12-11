@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # One test image is used unchanged by Docker, Podman and the Kubernetes Job.
 FROM debian:bookworm-slim AS test
 
@@ -24,9 +23,8 @@ CMD ["sh", "-lc", "make test && make htop && python3 tests/test_htop_smoke.py &&
 FROM debian:bookworm-slim AS runtime
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libncurses6 \
-    && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --uid 65532 --no-create-home --shell /usr/sbin/nologin cpureader
+    && apt-get install -y --no-install-recommends libncursesw6 \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=test /workspace/build/cpu-reader-htop /usr/local/bin/cpu-reader-htop
 USER 65532:65532
 ENTRYPOINT ["/usr/local/bin/cpu-reader-htop"]
