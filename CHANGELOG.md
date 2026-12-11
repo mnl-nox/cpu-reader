@@ -18,7 +18,7 @@
 - Added deterministic process fixtures for comm parsing, cmdline, UID, memory, CPU deltas, PID reuse and stale-identity action rejection.
 
 ### Changed
-- Migrated the ncurses process table from its private `/proc` parser to the public process API; process tree, individual thread enumeration and advanced controls remain in progress.
+- Migrated the ncurses process table from its private `/proc` parser to the public process API. The current Unreleased section records the subsequently delivered process tree, thread view and interactive controls.
 
 ### Added
 - Added an experimental, additive C API for per-logical-CPU utilization, per-CPU cpufreq when exported, CPU/package thermal observation, RAM/swap, PSI, load average and runnable task counts, per-interface RX/TX counters and rates, and per-block-device read/write counters and rates.
