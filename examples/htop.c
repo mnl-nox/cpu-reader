@@ -264,7 +264,6 @@ static void toggle_selected_collapse(void)
     Proc *p = NULL;
     size_t i;
     if (!tree_mode || thread_mode) return;
-    p = NULL;
     {
         int index = 0;
         for (i = 0; i < tree_count; ++i) {
@@ -664,10 +663,7 @@ int main(void)
             if (tree_mode) build_tree_order();
         }
         else if (key == ' ' && tree_mode) toggle_selected_collapse();
-        else if (key == KEY_F(6)) {
-            sort_mode = (sort_mode + 1) % 6;
-            if (tree_mode) build_tree_order();
-        }
+        else if (key == KEY_F(6)) sort_mode = (sort_mode + 1) % 6;
         else if (key == 't' || key == 'T') {
             thread_mode = !thread_mode;
             if (thread_mode) tree_mode = 0;
