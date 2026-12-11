@@ -564,7 +564,7 @@ static void set_selected_nice(void)
 
 static void set_selected_affinity(void)
 {
-    Proc *p = selected_process();
+    const Proc *p = selected_process();
     cpu_process_error_t error;
     unsigned int cpus[256];
     size_t count = 0;
