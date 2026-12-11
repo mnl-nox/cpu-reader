@@ -5,7 +5,7 @@
 ### Added
 - Added Docker/Podman-compatible multi-stage Containerfile with a reproducible test image and a non-root runtime image.
 - Added a least-privilege Kubernetes validation Job and CI workflow that runs functional, PTY and static-analysis gates through Docker, Podman and kind.
-- Added thread-view toggle, extended process columns, six sort keys, confirmed signal selection, nice adjustment and CPU-affinity controls to the ncurses process monitor.
+- Added hierarchical process-tree view with expand/collapse, thread-view toggle, extended process columns, six sort keys, confirmed signal selection, nice adjustment and CPU-affinity controls to the ncurses process monitor.
 - Preserved the selected process across refreshes using PID + starttime identity.
 
 ### Fixed
