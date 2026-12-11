@@ -34,10 +34,10 @@ jobs:
           set -euo pipefail
           validated=false
           for attempt in $(seq 1 40); do
-            runs="$(gh run list --commit "$TARGET_SHA" --json name,status,conclusion --limit 100)"
+            runs="$(gh run list --commit "$TARGET_SHA" --json name,status,conclusion,createdAt --limit 100)"
             pending=false
             failed=false
-            for workflow in "Continuous integration" "Linux distribution audit"; do
+            for workflow in "Continuous integration" "Linux distribution audit" "Container and Kubernetes validation"; do
               state="$(jq -r --arg name "$workflow" \
                 '[.[] | select(.name == $name)] | if length == 0 then "missing" else (sort_by(.createdAt) | last | (.status + ":" + (.conclusion // ""))) end' \
                 <<< "$runs")"
