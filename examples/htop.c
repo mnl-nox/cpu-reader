@@ -376,7 +376,8 @@ static void set_selected_affinity(void)
     cpu_process_error_t error;
     unsigned int cpus[256];
     size_t count = 0;
-    char input[256] = {0}, *cursor, *end;
+    char input[256] = {0}, *end;
+    const char *cursor;
     int h = LINES, invalid = 0;
     if (!mutating_action_allowed(p)) return;
     timeout(-1); echo(); curs_set(1);
