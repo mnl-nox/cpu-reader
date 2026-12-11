@@ -319,8 +319,8 @@ static int prompt_integer(const char *label, int *value)
 {
     char input[32] = {0}, *end;
     long parsed;
-    int h, w;
-    getmaxyx(stdscr, h, w);
+    int h, width;
+    getmaxyx(stdscr, h, width);
     echo(); curs_set(1);
     mvprintw(h - 1, 0, "%s", label);
     clrtoeol();
@@ -370,9 +370,9 @@ static void set_selected_affinity(void)
     unsigned int cpus[256];
     size_t count = 0;
     char input[256] = {0}, *cursor, *end;
-    int h, w, invalid = 0;
+    int h, width, invalid = 0;
     if (!mutating_action_allowed(p)) return;
-    getmaxyx(stdscr, h, w);
+    getmaxyx(stdscr, h, width);
     echo(); curs_set(1);
     mvprintw(h - 1, 0, "CPU IDs separados por virgula (ex.: 0,2; Enter cancela): ");
     clrtoeol();
