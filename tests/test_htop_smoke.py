@@ -19,8 +19,7 @@ def main() -> int:
 
     fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 120, 0, 0))
     output = bytearray()
-    sent_quit = False
-    last_quit = 0.0
+    sent_controls = False
     deadline = time.monotonic() + 15.0
     exit_status = None
 
@@ -37,11 +36,11 @@ def main() -> int:
                     if len(output) > 1_000_000:
                         del output[:-100_000]
 
-            now = time.monotonic()
-            if b"CPU READER PRO" in output and now - last_quit >= 0.5:
-                os.write(terminal, b"q")
-                sent_quit = True
-                last_quit = now
+            if b"CPU READER PRO" in output and not sent_controls:
+                # Exercise thread mode, extended columns, CPU/MEM/PID sorting,
+                # then quit. No mutating action is sent to a real process.
+                os.write(terminal, b"tc\x1b[17~q")
+                sent_controls = True
 
             waited, status = os.waitpid(pid, os.WNOHANG)
             if waited == pid:
@@ -54,8 +53,8 @@ def main() -> int:
             exit_status = os.waitstatus_to_exitcode(status)
             raise RuntimeError("monitor did not exit after receiving q")
 
-        if not sent_quit:
-            raise RuntimeError("monitor did not render its expected header")
+        if not sent_controls:
+            raise RuntimeError("monitor did not render its expected header or accept controls")
         if exit_status != 0:
             raise RuntimeError(f"monitor exited with status {exit_status}")
 
