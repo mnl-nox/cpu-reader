@@ -86,6 +86,7 @@ A biblioteca nunca eleva privilégios, não executa shell e não envia sinais au
 ## Interface ncurses
 
 O frontend `make htop` consome esta API pública. Teclas implementadas:
+- `F5`: alterna a árvore hierárquica de processos; `Space` expande/recolhe os descendentes do processo selecionado.
 - `t`: alterna entre processos e tarefas/threads (TID/TGID).
 - `F6`: alterna ordenação por CPU, memória, PID, usuário, nice e CPU ticks acumulados.
 - `c`: alterna colunas padrão/estendidas (nice, threads e CPU ticks).
@@ -94,7 +95,7 @@ O frontend `make htop` consome esta API pública. Teclas implementadas:
 - `F8`: define uma lista de CPUs para afinidade.
 - `F9`: seleciona SIGTERM, SIGINT ou SIGKILL e exige confirmação explícita.
 
-Ações mutáveis ficam desabilitadas no modo threads. O kernel continua sendo a autoridade final para permissões; a interface não eleva privilégios. A seleção é preservada entre refreshes por PID + starttime, evitando que uma mudança na ordenação selecione silenciosamente outro processo.
+Ações mutáveis ficam desabilitadas no modo threads. O kernel continua sendo a autoridade final para permissões; a interface não eleva privilégios. A árvore é montada a partir de PPID, preserva processos órfãos/inacessíveis como raízes e ordena irmãos pelo critério ativo. A seleção é preservada entre refreshes por PID + starttime, evitando que uma mudança na ordenação selecione silenciosamente outro processo.
 
 ## Segurança e limites
 
