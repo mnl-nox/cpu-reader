@@ -25,6 +25,9 @@ jobs:
         run: |
           docker build --pull --file Containerfile --target test --tag cpu-reader:test .
           docker run --rm cpu-reader:test
+          docker build --pull --file Containerfile --target runtime --tag cpu-reader:runtime .
+          docker run --rm --entrypoint /usr/bin/ldd cpu-reader:runtime /usr/local/bin/cpu-reader-htop | tee /tmp/docker-ldd.txt
+          ! grep -q "not found" /tmp/docker-ldd.txt
 
       - name: Install Podman
         run: |
@@ -35,6 +38,9 @@ jobs:
         run: |
           podman build --pull=always --file Containerfile --target test --tag localhost/cpu-reader:test .
           podman run --rm --security-opt=no-new-privileges localhost/cpu-reader:test
+          podman build --pull=always --file Containerfile --target runtime --tag localhost/cpu-reader:runtime .
+          podman run --rm --entrypoint /usr/bin/ldd localhost/cpu-reader:runtime /usr/local/bin/cpu-reader-htop | tee /tmp/podman-ldd.txt
+          ! grep -q "not found" /tmp/podman-ldd.txt
 
       - name: Install kind and kubectl
         run: |
