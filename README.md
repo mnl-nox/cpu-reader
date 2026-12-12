@@ -15,7 +15,7 @@ Métricas de CPU, diagnóstico explícito, monitores de terminal e desktop, test
 [![Language: C](https://img.shields.io/badge/language-C99-00599C.svg)](doc/arquitetura.md)
 [![Project status: Beta](https://img.shields.io/badge/status-beta-orange.svg)](CHANGELOG.md)
 
-[Website](https://mnl-nox.github.io/cpu-reader/) · [Documentation](doc/README.md) · [Build](BUILD.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+[Website](https://mnl-nox.github.io/cpu-reader/) · [Releases](https://github.com/mnl-nox/cpu-reader/releases) · [Documentation](doc/README.md) · [Build](BUILD.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -187,7 +187,7 @@ The library distinguishes valid values, baseline, unavailable metrics and errors
 - [System telemetry API](wiki/System-Telemetry-API.md)
 - [FAQ](wiki/FAQ.md)
 - [Changelog](CHANGELOG.md)
-- [Release policy](RELEASING.md)
+- [Release policy and automatic publication](RELEASING.md) — SemVer, Conventional Commits, required CI gates and GitHub Releases.
 
 ## Security and privacy
 
