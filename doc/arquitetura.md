@@ -26,8 +26,9 @@ legada enquanto permanece compilável em modo C99.
 - **Uso — `src/cpu_usage.c`:** lê os oito primeiros contadores agregados da
   linha `cpu` em `/proc/stat`, valida todos os tokens adicionais e calcula o
   delta entre amostras por contexto.
-- **Frontend terminal básico — examples/monitor.c:** interface ncurses; consome a API pública e libera cada snapshot.
-- **Monitor interativo de processos — examples/htop.c:** frontend ncurses que consome a API pública de telemetria para CPU, memória, swap, temperatura, PSI, rede e I/O de bloco. Continua lendo /proc diretamente apenas para inventário de processos e métricas específicas por processo; a migração para uma API pública de processos pertence ao item 2.
+- **Frontend terminal básico — `examples/monitor.c`:** interface ncurses; consome a API pública e libera cada snapshot.
+- **API pública de processos — `include/cpu_process.h` e `src/cpu_process.c`:** inventário de processos e threads com PID + starttime, PPID/TGID, UID, estado, nice, CPU ticks/percentual, RSS/VSZ, nome e cmdline; ações verificadas de sinal, nice e afinidade.
+- **Monitor interativo de processos — `examples/htop.c`:** frontend ncurses consumidor das APIs públicas de processos e telemetria. Oferece árvore expansível, modo threads, ordenação, filtro, colunas estendidas e ações com confirmação/permissões do kernel.
 - **Frontend desktop — `examples/gtk_monitor.c`:** dashboard GTK4 que atualiza as métricas periodicamente.
 - **Pacote Debian — `packaging/` e alvo `make package-deb`:** executável, launcher, ícone e metadados AppStream.
 - **Site e manual — `site/` e `wiki/`:** guia de instalação, tutorial ilustrado e referência técnica.
@@ -129,15 +130,15 @@ A biblioteca fornece observações do sistema operacional, não atestação de h
 
 ## Frontend de processos e limites atuais
 
-O monitor examples/htop.c é uma aplicação separada do núcleo. Ele enumera diretórios numéricos em /proc, interpreta /proc/<pid>/stat, consulta /proc/<pid>/status, /proc/<pid>/comm e /proc/<pid>/cmdline, e lê memória e carga a partir de /proc/meminfo e /proc/loadavg.
+O monitor `examples/htop.c` é uma aplicação separada do núcleo e consome a API pública de processos e a API de telemetria. A coleta de processos lê `/proc` por meio de `src/cpu_process.c`; a UI não mantém um parser paralelo.
 
-O frontend mantém amostras anteriores para calcular CPU por processo. A identidade da amostra considera PID e starttime, reduzindo erros quando o kernel reutiliza um PID. Um hash cache limitado mantém as amostras sem alocar vetores indexados pelo maior PID observado. Texto externo de argumentos e usuários é sanitizado antes de ser enviado ao terminal. A ação F9 solicita confirmação e envia SIGTERM sob as permissões do usuário atual.
+A API identifica cada instância por PID + starttime, calcula CPU% por deltas de amostras monotônicas e mantém cache limitado. O parser trata `comm` com espaços/parênteses e cmdline NUL-separated. Ações mutáveis revalidam identidade; sinais usam pidfd quando disponível e revalidam após sua abertura. Sem pidfd, o fallback revalida antes de `kill()`, mas ainda existe uma pequena janela de corrida documentada. Nenhuma operação eleva privilégios.
+
+O frontend oferece árvore hierárquica (F5/Espaço), enumeração de threads (t), seis critérios de ordenação (F6), colunas padrão/estendidas (c), filtro (`/`), nice (F7), afinidade (F8) e seleção/confirmacão de sinais (F9). A seleção entre refreshes usa PID + starttime. Texto externo é sanitizado antes da renderização.
 
 Limites conhecidos:
-- A enumeração pode perder processos que terminam durante a leitura.
-- A tabela tem limite de capacidade e o frontend ainda não implementa árvore, threads, afinidade, nice ou I/O por processo.
-- A métrica CPU% é derivada de contadores e do total de ticks do host; não é uma medição de hardware.
-- O monitor não deve ser executado com privilégios elevados sem necessidade.
-- O frontend tem testes de inicialização/saída em PTY, mas precisa de fixtures dedicadas para validar casos adversos do parser.
-
-A migração para uma API pública de inventário de processos é requisito para remover a duplicação de parsing e permitir múltiplos frontends consistentes.
+- Processos podem desaparecer ou ficar inacessíveis durante a coleta; snapshots podem ser parciais.
+- A API usa limites de capacidade para evitar crescimento ilimitado de memória.
+- CPU% é uma estimativa por contadores e intervalo de amostragem, não uma medição de hardware.
+- Persistência de layouts de colunas, navegação de busca avançada e configuração completa de teclas/ajuda ainda não estão implementadas.
+- API e ABI de processos permanecem beta e não são estáveis.
