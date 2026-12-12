@@ -134,7 +134,7 @@ O monitor `examples/htop.c` é uma aplicação separada do núcleo e consome a A
 
 A API identifica cada instância por PID + starttime, calcula CPU% por deltas de amostras monotônicas e mantém cache limitado. O parser trata `comm` com espaços/parênteses e cmdline NUL-separated. Ações mutáveis revalidam identidade; sinais usam pidfd quando disponível e revalidam após sua abertura. Sem pidfd, o fallback revalida antes de `kill()`, mas ainda existe uma pequena janela de corrida documentada. Nenhuma operação eleva privilégios.
 
-O frontend oferece árvore hierárquica (F5/Espaço), enumeração de threads (t), seis critérios de ordenação (F6), colunas padrão/estendidas (c), filtro (`/`), nice (F7), afinidade (F8) e seleção/confirmacão de sinais (F9). A seleção entre refreshes usa PID + starttime. Texto externo é sanitizado antes da renderização.
+O frontend oferece árvore hierárquica (F5/Espaço), enumeração de threads (t), seis critérios de ordenação (F6), colunas padrão/estendidas (c), filtro (`/`), nice (F7), afinidade (F8) e seleção/confirmação de sinais (F9). A seleção entre refreshes usa PID + starttime. Texto externo é sanitizado antes da renderização.
 
 Limites conhecidos:
 - Processos podem desaparecer ou ficar inacessíveis durante a coleta; snapshots podem ser parciais.
