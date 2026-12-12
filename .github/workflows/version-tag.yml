@@ -153,6 +153,16 @@ jobs:
             exit 1
           fi
 
+          # Verify the exact CI artifact before making a public Release visible.
+          mkdir -p release-assets
+          gh run download "$CI_RUN_ID" --name cpu-reader-deb --dir release-assets
+          mapfile -t packages < <(find release-assets -maxdepth 1 -type f -name '*.deb' -print | sort)
+          if [ "\${#packages[@]}" -ne 1 ]; then
+            echo "Expected exactly one Debian package from CI run $CI_RUN_ID; found \${#packages[@]}."
+            exit 1
+          fi
+          sha256sum "\${packages[0]}" > "\${packages[0]}.sha256"
+
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             notes_file="$(mktemp)"
             awk '
@@ -168,13 +178,4 @@ jobs:
           else
             echo "GitHub Release $RELEASE_TAG already exists; ensuring its package assets are present."
           fi
-
-          mkdir -p release-assets
-          gh run download "$CI_RUN_ID" --name cpu-reader-deb --dir release-assets
-          mapfile -t packages < <(find release-assets -maxdepth 1 -type f -name '*.deb' -print | sort)
-          if [ "${#packages[@]}" -ne 1 ]; then
-            echo "Expected exactly one Debian package from CI run $CI_RUN_ID; found ${#packages[@]}."
-            exit 1
-          fi
-          sha256sum "${packages[0]}" > "${packages[0]}.sha256"
-          gh release upload "$RELEASE_TAG" "${packages[0]}" "${packages[0]}.sha256" --clobber
+          gh release upload "$RELEASE_TAG" "\${packages[0]}" "\${packages[0]}.sha256" --clobber
