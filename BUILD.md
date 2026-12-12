@@ -65,16 +65,25 @@ make test
 
 A saída da biblioteca é <code>libcpu.a</code>. Para compilar uma aplicação que use a API pública, inclua <code>include/cpu.h</code> e vincule a biblioteca estática. Consulte [wiki/API.md](wiki/API.md), [wiki/Diagnostic-API.md](wiki/Diagnostic-API.md) e [wiki/System-Telemetry-API.md](wiki/System-Telemetry-API.md).
 
-## Interface de terminal
+## Interfaces de terminal
 
-Instale <code>libncurses-dev</code> e execute:
+Instale <code>libncurses-dev</code> e execute o monitor básico:
 
 ~~~sh
 make monitor
 ./build/cpu-monitor
 ~~~
 
-O monitor é um exemplo separado da biblioteca. Use a tecla <strong>q</strong> para sair.
+O monitor interativo de processos é construído separadamente:
+
+~~~sh
+make htop
+./build/cpu-reader-htop
+~~~
+
+Controles implementados: setas para seleção; F5 alterna árvore; Espaço expande/recolhe descendentes; `t` alterna processos/threads; F6 alterna ordenação por CPU, memória, PID, usuário, nice e CPU ticks; `c` alterna colunas; `/` filtra; F7 ajusta nice; F8 configura afinidade; F9 escolhe e confirma SIGTERM/SIGINT/SIGKILL; `q` ou F10 encerra.
+
+O frontend é inspirado em htop, mas não declara paridade completa. Persistência de layouts, navegação de busca avançada e configuração completa de teclas/ajuda ainda não estão implementadas. A API e ABI de processos permanecem beta. Ações mutáveis respeitam permissões do kernel; o programa não eleva privilégios. Consulte [contrato da API de processos](wiki/Process-API.md).
 
 ## Interface desktop GTK4
 
@@ -117,6 +126,19 @@ dpkg-deb --contents build/cpu-reader_*.deb
 ~~~
 
 O teste de interface usa Xvfb e não substitui uma inspeção visual em uma sessão gráfica real.
+
+## Kubernetes: Job de validação
+
+Com um cluster local existente e a imagem de testes carregada:
+
+~~~sh
+kind load docker-image cpu-reader:test
+kubectl apply -f deploy/kubernetes/validation-job.yaml
+kubectl wait -n cpu-reader --for=condition=complete job/cpu-reader-validation --timeout=300s
+kubectl logs -n cpu-reader job/cpu-reader-validation
+~~~
+
+O manifesto é um Job de validação, não um DaemonSet de produção. Ele executa sem root, sem `hostPID`, sem `hostPath`, sem capabilities adicionais e sem token de ServiceAccount. Portanto, os resultados refletem o namespace/container e não garantem telemetria do host.
 
 ## Limpeza e reprodutibilidade
 
