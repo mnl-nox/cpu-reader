@@ -33,7 +33,8 @@ A automação está em `.github/workflows/`:
 3. O workflow `version-tag.yml` consulta as execuções associadas ao **mesmo SHA** e aguarda todas as três concluírem com sucesso. Falha, ausência de execução ou timeout bloqueiam a publicação.
 4. O assunto do commit convencional determina se há versionamento automático:
    - `feat:` ou `feat(escopo):` → incremento MINOR.
-   - `fix:`, `bugfix:` ou `refactor:` → incremento PATCH.
+   - `fix:`, `bugfix:`, `refactor:` ou `perf:` → incremento PATCH.
+   - qualquer tipo com `!` no cabeçalho ou `BREAKING CHANGE:` no corpo → incremento MAJOR.
    - `docs:`, `ci:`, `test:` e outros tipos não versionáveis → não criam tag.
 5. A automação cria uma tag anotada e imutável no SHA validado.
 6. **Na mesma execução**, publica a GitHub Release usando a seção `[Unreleased]` de `CHANGELOG.md`; se a seção estiver vazia, usa as notas geradas pelo GitHub.
@@ -66,7 +67,7 @@ Evite usar `feat:` para documentação, metadados ou alterações sem funcionali
 
 ## Pré-lançamentos
 
-Pré-lançamentos são operações manuais e deliberadas. Crie a tag anotada somente a partir de um commit revisado e validado:
+Pré-lançamentos são operações manuais e deliberadas. Crie a tag anotada somente a partir de um commit revisado e validado. A automação atual publica binários estáveis `.deb` para x86_64; pré-lançamentos manuais não devem presumir que receberão os mesmos artefatos automaticamente:
 
 ~~~sh
 git tag -a v1.0.0-beta.2 -m "CPU Reader v1.0.0-beta.2"
