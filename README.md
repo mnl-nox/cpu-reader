@@ -135,12 +135,12 @@ int main(void)
     cpu_info_t *info = cpu_get_info();
 
     if (info == NULL) {
-        fprintf(stderr, "CPU query failed: %s\\n", cpu_get_last_error());
+        fprintf(stderr, "CPU query failed: %s\n", cpu_get_last_error());
         return 1;
     }
 
-    printf("Model: %s\\n", info->model);
-    printf("Logical processors: %d\\n", info->logical_processors);
+    printf("Model: %s\n", info->model);
+    printf("Logical processors: %d\n", info->logical_processors);
 
     cpu_free_info(info);
     return 0;
@@ -214,13 +214,13 @@ The multi-stage `Containerfile` provides a reproducible test image and a non-roo
 docker build -f Containerfile --target test -t cpu-reader:test .
 docker run --rm cpu-reader:test
 docker build -f Containerfile --target runtime -t cpu-reader:runtime .
-docker run --rm cpu-reader:runtime
+docker run --rm --entrypoint /usr/bin/ldd cpu-reader:runtime /usr/local/bin/cpu-reader-htop
 
 # Podman
 podman build -f Containerfile --target test -t cpu-reader:test .
 podman run --rm cpu-reader:test
 podman build -f Containerfile --target runtime -t cpu-reader:runtime .
-podman run --rm cpu-reader:runtime
+podman run --rm --entrypoint /usr/bin/ldd cpu-reader:runtime /usr/local/bin/cpu-reader-htop
 
 # Kubernetes (requires an existing kind cluster and a locally loadable image)
 kind load docker-image cpu-reader:test
