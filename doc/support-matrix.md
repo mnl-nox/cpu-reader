@@ -14,10 +14,17 @@ CPU Reader é uma biblioteca C99/POSIX-oriented para Linux que coleta observaç�
 | Ubuntu LTS, hardening | `make test-security` | CI |
 | Ubuntu LTS, ARM64 | `make test` | Runner nativo quando disponível |
 | ARMv7 Linux | testes cross-compiled sob QEMU | Emulação; não comprova hardware físico |
+| Docker | build e execução do estágio test + runtime dependency check | CI containerizada |
+| Podman | build e execução do estágio test + runtime dependency check | CI containerizada |
+| kind/Kubernetes | Job de validação em cluster local | Não valida hostPID/host procfs nem telemetria do nó |
 | Fedora (imagem corrente) | `make test` | Smoke test de distribuição |
 | Alpine Linux / musl (imagem corrente) | `make test` | Smoke test de libc alternativa |
 
 O workflow `.github/workflows/distro-audit.yml` mantém os smoke tests de distribuição. A versão das imagens de Fedora/Alpine é móvel; para reproduções de auditoria, registre o digest da imagem e o SHA do commit usado no run. O resultado da CI é a evidência primária; esta tabela não substitui a inspeção do histórico dos workflows.
+
+## Frontends e API de processos
+
+O monitor interativo de processos compila em Linux com ncurses e consome a API beta pública de processos. Os controles incluem árvore expansível, enumeração de threads, ordenação, filtro, colunas estendidas e ações protegidas por permissões do kernel. A presença dessas funções não implica paridade completa com htop; layouts persistentes, navegação de busca avançada e configuração completa de teclas/ajuda continuam pendentes. Consulte [API de processos](../wiki/Process-API.md).
 
 ## Dependências
 
