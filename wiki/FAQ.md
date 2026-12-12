@@ -69,7 +69,7 @@ O sistema pode não fornecer os identificadores físicos e de núcleo necessári
 
 ### O monitor de processos já oferece árvore e threads?
 
-Sim. O frontend ncurses oferece árvore expansível (F5/Espaço), modo de threads (t), seis ordenações (F6), colunas estendidas (c), filtro (`/`), ajuste de nice (F7), afinidade de CPU (F8) e seleção/confirmacão de sinais (F9). Ações mutáveis ficam desabilitadas no modo threads e respeitam as permissões do kernel. Persistência de layouts, navegação de busca avançada e configuração completa de teclas/ajuda ainda estão pendentes. A API/ABI de processos permanece beta.
+Sim. O frontend ncurses oferece árvore expansível (F5/Espaço), modo de threads (t), seis ordenações (F6), colunas estendidas (c), filtro (`/`), ajuste de nice (F7), afinidade de CPU (F8) e seleção/confirmação de sinais (F9). Ações mutáveis ficam desabilitadas no modo threads e respeitam as permissões do kernel. Persistência de layouts, navegação de busca avançada e configuração completa de teclas/ajuda ainda estão pendentes. A API/ABI de processos permanece beta.
 
 ### “Processos ativos” significa todos os processos do sistema?
 
