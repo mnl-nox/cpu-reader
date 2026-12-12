@@ -27,6 +27,7 @@
       <a href="#recursos">Recursos</a>
       <a href="#instalacao">Instalação</a>
       <a href="#documentacao">Documentação</a>
+      <a href="https://github.com/mnl-nox/cpu-reader/releases" target="_blank" rel="noopener noreferrer">Releases</a>
       <a href="#faq">FAQ</a>
     </nav>
     <a class="github-link" href="https://github.com/mnl-nox/cpu-reader" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
@@ -132,6 +133,7 @@ make htop
         <a href="https://github.com/mnl-nox/cpu-reader/blob/main/wiki/System-Telemetry-API.md"><span>06</span><div><strong>API de telemetria</strong><small>Snapshots, unidades, estados e ownership</small></div><b>↗</b></a>
         <a href="https://github.com/mnl-nox/cpu-reader/blob/main/wiki/Process-API.md"><span>07</span><div><strong>API de processos</strong><small>PID identity, snapshots e ações protegidas</small></div><b>↗</b></a>
         <a href="https://github.com/mnl-nox/cpu-reader/blob/main/VALIDATION.md"><span>08</span><div><strong>Validação</strong><small>Comandos, logs e evidências reproduzíveis</small></div><b>↗</b></a>
+        <a href="https://github.com/mnl-nox/cpu-reader/blob/main/RELEASING.md"><span>09</span><div><strong>Versionamento e Releases</strong><small>SemVer, gates, changelog e publicação automática</small></div><b>↗</b></a>
       </div>
     </section>
 
@@ -141,7 +143,7 @@ make htop
       <details><summary>O CPU Reader funciona fora do Linux?</summary><p>Não nesta versão. O projeto depende principalmente de procfs e sysfs, interfaces do kernel Linux.</p></details>
       <details><summary>Por que temperatura ou frequência podem estar indisponíveis?</summary><p>Essas leituras dependem de drivers, sensores e interfaces expostas pelo kernel. Ausência de dado não significa zero nem comprova que a temperatura esteja segura.</p></details>
       <details><summary>Preciso executar como root?</summary><p>Não para leituras normais. Operações sobre processos respeitam as permissões do usuário atual. Evite privilégios elevados sem justificativa.</p></details>
-      <details><summary>O monitor de processos substitui htop?</summary><p>Não. É um frontend experimental com tabela de processos, filtro, ordenação e SIGTERM confirmado. Árvore, threads, métricas I/O e API pública de processos ainda precisam ser desenvolvidas.</p></details>
+      <details><summary>O monitor de processos substitui htop?</summary><p>Ainda não. O frontend experimental já oferece inventário, árvore expansível, enumeração de threads, seis critérios de ordenação, filtro, colunas estendidas e ações de sinal, nice e afinidade. Persistência de layouts de colunas, navegação de busca avançada e configuração completa de teclas/ajuda continuam pendentes. A API de processos e sua ABI permanecem beta.</p></details>
       <details><summary>Como interpreto os resultados da CI?</summary><p>Confira o commit SHA, workflow, arquitetura do runner, jobs executados, skips e logs. Um resultado verde só comprova os passos que realmente foram executados.</p></details>
     </section>
 
@@ -160,6 +162,7 @@ make htop
   <footer class="footer wrap">
     <a class="brand" href="#inicio"><img src="assets/cpu-reader-logo.svg" width="28" height="28" alt="">CPU Reader</a>
     <span>MIT License · C99 · Linux</span>
+    <a href="https://github.com/mnl-nox/cpu-reader/releases">Releases ↗</a>
     <a href="https://github.com/mnl-nox/cpu-reader">GitHub ↗</a>
   </footer>
 </body>

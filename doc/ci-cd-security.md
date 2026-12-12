@@ -25,7 +25,7 @@ Tratar workflows, runners, dependências de Actions, artefatos e permissões do 
 5. Não interpolar diretamente dados não confiáveis em scripts shell. Preferir variáveis de ambiente e validação.
 6. Jobs de build/teste não publicam releases nem alteram branches.
 7. Deploy Pages é permitido somente em push para main.
-8. Release exige tag versionada e sucesso da validação no mesmo commit.
+8. A publicação exige sucesso da CI principal, auditoria de distribuições e validação Docker/Podman/Kubernetes para o mesmo SHA. O workflow `version-tag.yml` cria a tag anotada e publica a GitHub Release na mesma execução.
 9. Dependências de Actions são revisadas periodicamente por Dependabot.
 10. Logs e artefatos não devem conter tokens, credenciais, dados pessoais ou inventário desnecessário do host.
 
@@ -55,10 +55,14 @@ pull_request / push
         +----> GitHub Pages deploy
         |
         v
-  version tag + release validation
+  exact-SHA validation gates
         |
         v
-   GitHub Release artifacts
+  annotated semantic tag
+        |
+        v
+  GitHub Release publication
+  (same workflow execution)
 ~~~
 
 ## Evidência de validação
@@ -119,3 +123,10 @@ Em Settings → Rules → Rulesets, criar um ruleset ativo para main com:
 - restringir bypass administrativo ao mínimo necessário.
 
 Não exigir o check do Pages em todos os PRs, pois o workflow de publicação só é acionado quando arquivos do site ou do próprio workflow Pages mudam.
+
+
+## Pipeline de containers e releases — estado implementado
+
+O workflow `container-validation.yml` executa build/teste Docker e Podman, verifica dependências da imagem runtime e cria um cluster kind para executar `deploy/kubernetes/validation-job.yaml`. O Job Kubernetes é deliberadamente restrito: UID/GID não privilegiado, root filesystem somente leitura, sem hostPID/hostPath, sem capabilities adicionais e sem token de ServiceAccount. Essa validação não concede acesso à telemetria do host.
+
+O workflow `version-tag.yml` só calcula uma versão depois de observar conclusão bem-sucedida dos workflows `Continuous integration`, `Linux distribution audit` e `Container and Kubernetes validation` para o SHA do push em `main`. Commits `feat:` incrementam MINOR; `fix:`, `bugfix:` e `refactor:` incrementam PATCH; outros tipos não criam tag. A tag e a GitHub Release são criadas no mesmo workflow porque um tag push autenticado por `GITHUB_TOKEN` não deve depender de um segundo evento de Actions. O changelog `[Unreleased]` é a fonte primária das notas.

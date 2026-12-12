@@ -6,11 +6,11 @@ Este FAQ descreve o comportamento conhecido da versão beta. A documentação da
 
 ### O que é o CPU Reader?
 
-É uma biblioteca C99 para Linux e um conjunto de ferramentas que consultam informações de CPU por interfaces locais do kernel, com diagnóstico estruturado e exemplos de monitoramento.
+É uma biblioteca C99 para Linux e um conjunto de ferramentas locais de observabilidade. Além da API legada de CPU, a versão beta inclui diagnóstico estruturado, telemetria de sistema (CPU lógica, RAM/swap, PSI, load average, rede e I/O de bloco), API pública de processos e frontends ncurses/GTK4.
 
 ### O CPU Reader já é um monitor completo de todo o sistema?
 
-Ainda não. O núcleo atual se concentra em informações da CPU, uso agregado, leitura opcional de temperatura/frequência e diagnóstico. Métricas públicas por CPU lógica, memória/swap/PSI, rede e I/O de armazenamento fazem parte do roadmap de expansão. Acompanhe o [roadmap](../doc/system-telemetry-roadmap.md) e as [issues](https://github.com/mnl-nox/cpu-reader/issues).
+Ainda não. O projeto já oferece telemetria beta de CPU lógica, RAM/swap, PSI, load average, rede e I/O de bloco, além de inventário de processos. Algumas capacidades permanecem limitadas por drivers, kernel, namespaces e ABI beta. O roadmap registra o que ainda está planejado.
 
 ### Em quais sistemas operacionais funciona?
 
@@ -35,7 +35,7 @@ Consulte [BUILD.md](../BUILD.md) para dependências, monitor de terminal, GTK4 e
 
 ### Quais dependências são obrigatórias?
 
-Para o núcleo: Linux, compilador C99, GNU Make e libc de desenvolvimento. O monitor de terminal requer ncurses; a interface desktop requer GTK4; o empacotamento Debian requer ferramentas como dpkg-dev.
+Para o núcleo: Linux, compilador C99, GNU Make e libc de desenvolvimento. O monitor de terminal requer ncurses; a interface desktop requer GTK4; o empacotamento Debian requer ferramentas como dpkg-dev. O monitor de processos é construído com `make htop`.
 
 ### Posso instalar o pacote Debian em qualquer distribuição?
 
@@ -67,9 +67,13 @@ O driver pode não expor uma interface cpufreq acessível, e o fallback pode usa
 
 O sistema pode não fornecer os identificadores físicos e de núcleo necessários. Nesse caso, zero significa topologia desconhecida/indisponível, não que o processador não tenha núcleos.
 
+### O monitor de processos já oferece árvore e threads?
+
+Sim. O frontend ncurses oferece árvore expansível (F5/Espaço), modo de threads (t), seis ordenações (F6), colunas estendidas (c), filtro (`/`), ajuste de nice (F7), afinidade de CPU (F8) e seleção/confirmacão de sinais (F9). Ações mutáveis ficam desabilitadas no modo threads e respeitam as permissões do kernel. Persistência de layouts, navegação de busca avançada e configuração completa de teclas/ajuda ainda estão pendentes. A API/ABI de processos permanece beta.
+
 ### “Processos ativos” significa todos os processos do sistema?
 
-Não. O valor atual vem do campo runnable de `/proc/loadavg`, que indica processos executáveis/na fila de execução. Não é uma listagem nem a contagem total de processos. A documentação da API registra essa semântica para evitar confusão.
+Não. A métrica runnable de `/proc/loadavg` indica tarefas executáveis/na fila de execução. Não é a listagem nem a contagem total de processos. Use a API pública de processos para inventário.
 
 ### Posso interpretar uma métrica ausente como zero?
 
@@ -123,7 +127,7 @@ Siga a política em [SECURITY.md](../SECURITY.md). Não publique detalhes explor
 
 ### Quais testes devo executar antes de enviar um PR?
 
-No mínimo `make test`. Para parsing, memória ou cálculos de contadores, execute também `make test-sanitize` e `make test-security`. Para GTK4/pacote, execute os alvos correspondentes. Veja [guia de QA e relatórios](../doc/qa-and-reporting.md).
+No mínimo `make test`, `make htop` e `python3 tests/test_htop_smoke.py`. Para mudanças em parsing/memória, execute `make test-sanitize`, `make test-security` e Cppcheck. Para frontend/pacote, execute os testes GTK4 e `make package-deb`. A CI também valida ARM64, ARMv7/QEMU, Ubuntu/Fedora/Alpine e Docker/Podman/kind. Veja [guia de validação](../VALIDATION.md).
 
 ### O que significa “passou na CI”?
 
@@ -136,3 +140,9 @@ Por issues com escopo e critérios de aceite, seguidas por PRs pequenos, testes 
 ### Como contribuo?
 
 Leia [CONTRIBUTING.md](../CONTRIBUTING.md), selecione uma issue, preserve a compatibilidade pública e inclua evidências de validação. Declare claramente o que foi testado e o que continua pendente.
+
+## Releases e versionamento
+
+### Como uma versão estável é publicada?
+
+Após merge na `main`, o workflow de versionamento aguarda CI principal, auditoria de distribuições e validação Docker/Podman/Kubernetes para o mesmo SHA. Commits `feat:` geram incremento MINOR; `fix:`, `bugfix:` e `refactor:` geram PATCH. O mesmo workflow cria a tag anotada e publica a GitHub Release usando `CHANGELOG.md`. Falhas ou ausência de qualquer gate bloqueiam a publicação. Consulte [RELEASING.md](../RELEASING.md) e [Releases](https://github.com/mnl-nox/cpu-reader/releases).

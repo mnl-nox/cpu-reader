@@ -40,7 +40,7 @@ make htop
 python3 tests/test_htop_smoke.py
 ~~~
 
-O smoke test cria um pseudo-terminal, confirma que o monitor renderiza o cabeçalho, alterna árvore/expand-collapse, thread view, colunas estendidas e ordenação, e envia a tecla de saída. Ele valida inicialização e encerramento, não a correção de todas as métricas nem o fluxo manual de teclas. Testes de parser com fixtures de procfs ainda são necessários.
+O smoke test cria um pseudo-terminal, confirma que o monitor renderiza o cabeçalho, alterna árvore/expand-collapse, thread view, colunas estendidas e ordenação, e envia a tecla de saída. Ele valida os caminhos básicos de interação e encerramento; não substitui testes unitários de parser, testes de ações mutáveis com permissões controladas nem inspeção manual de usabilidade. A API de processos possui fixtures determinísticas para parsing de `stat` com parênteses, cmdline NUL-separated, UID, memória, baseline/delta de CPU, PID reuse e rejeição de identidade obsoleta.
 
 ## Frontend GTK4 e pacote Debian
 
@@ -107,12 +107,15 @@ O workflow `.github/workflows/container-validation.yml` automatiza Docker, Podma
 - A API de telemetria do sistema passa os testes de fixtures em GCC/Clang e sanitizers.
 - O monitor ncurses compila com GCC/Clang e conclui o teste PTY sem falha.
 - A saída de nomes/argumentos de processos é sanitizada contra caracteres de controle antes de chegar ao terminal.
+- A API de processos identifica instâncias por PID + starttime; ações verificam identidade e dependem das permissões normais do kernel. O fallback sem pidfd mantém uma pequena janela de corrida documentada.
+- A árvore trata processos órfãos e relações inconsistentes sem presumir que todo PPID esteja visível.
+- A visualização de threads identifica TID/TGID e mantém ações mutáveis desabilitadas nesse modo.
 
 ## CI e release
 
-O workflow CI valida compilação e testes em mais de uma arquitetura, compila o monitor ncurses, executa o smoke test PTY, além do frontend GTK4 e do pacote quando o runner fornece as dependências necessárias. A execução sob QEMU é validação por emulação, não um teste em hardware nativo.
+O pipeline de integração inclui quatro conjuntos de evidência: CI principal (GCC/Clang, testes, sanitizers, hardening, ARM64, ARMv7/QEMU, ncurses/PTY, GTK4 e pacote Debian), auditoria Ubuntu/Fedora/Alpine, validação Docker/Podman/kind e publicação do site. QEMU é validação por emulação, não teste em hardware ARM nativo.
 
-O artefato temporário de Actions não é uma release. Para publicar uma versão, siga [RELEASING.md](RELEASING.md) e confirme que o CI correspondente passou antes de criar uma tag.
+Após merge na `main`, o workflow de versionamento aguarda CI principal, auditoria de distribuições e validação de containers concluírem com sucesso para o mesmo SHA. Commits `feat:` criam incremento MINOR; `fix:`, `bugfix:` e `refactor:` criam PATCH. Tipos como `docs:` e `ci:` não criam versão. O mesmo workflow cria a tag anotada e publica a GitHub Release a partir de `CHANGELOG.md`; falha, ausência de workflow ou timeout bloqueiam a publicação. A publicação do site e artefatos temporários não são releases binárias. Consulte [RELEASING.md](RELEASING.md) para o contrato operacional.
 
 ## Matriz de suporte por distribuição
 

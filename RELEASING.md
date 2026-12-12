@@ -1,60 +1,92 @@
-# Release process
+# Versionamento e publicação de Releases
 
-## Versioning
+## Política de versão
 
-Use Semantic Versioning with a leading v:
+O CPU Reader usa Semantic Versioning (SemVer) com prefixo `v`:
 
-- vMAJOR.MINOR.PATCH for stable releases.
-- vMAJOR.MINOR.PATCH-alpha.N, -beta.N, or -rc.N for pre-releases.
-- Increment MAJOR for incompatible public API changes, MINOR for backward-compatible features, and PATCH for backward-compatible fixes.
+- `vMAJOR.MINOR.PATCH`: versão estável.
+- `vMAJOR.MINOR.PATCH-alpha.N`, `-beta.N` ou `-rc.N`: pré-lançamentos.
+- **MAJOR**: mudança incompatível no contrato público.
+- **MINOR**: funcionalidade retrocompatível.
+- **PATCH**: correção retrocompatível.
 
-Do not move or overwrite an existing version tag. Every tag must point to the exact commit that was validated. Stable auto-versioning considers only tags matching vMAJOR.MINOR.PATCH; pre-release tags are excluded from stable bump calculations.
+Não mova, sobrescreva ou reutilize tags publicadas. Cada tag deve apontar para o commit exato que passou pelos gates exigidos. Tags de pré-lançamento não participam do cálculo da próxima versão estável.
 
-## Required checks
+## Pipeline de integração e publicação
 
-Before tagging a release, run locally:
+A automação está em `.github/workflows/`:
 
-~~~sh
-make clean
-make test
-make htop
-python3 tests/test_htop_smoke.py
-make test-sanitize
-make clean
-make htop CFLAGS="-std=c99 -Wall -Wextra -Wpedantic -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
-ASAN_OPTIONS=detect_leaks=1 python3 tests/test_htop_smoke.py
-make test-security
-cppcheck --enable=warning,style,performance,portability --error-exitcode=1 --inline-suppr --std=c99 -Iinclude src tests examples bench
+| Workflow | Responsabilidade | Gate |
+|---|---|---|
+| `ci.yml` | GCC/Clang, testes funcionais, ncurses/PTY, sanitizers, hardening, ARM/QEMU, GTK4 e pacote Debian | Obrigatório |
+| `distro-audit.yml` | Build e smoke test em Ubuntu, Fedora e Alpine | Obrigatório |
+| `container-validation.yml` | Build/teste Docker e Podman, dependências runtime e Job Kubernetes via kind | Obrigatório |
+| `pages.yml` | Validação e publicação do site estático | Não é gate de release binária |
+| `version-tag.yml` | Aguarda os gates, calcula a próxima versão, cria tag e publica GitHub Release | Publicação automática |
+
+### Fluxo automático
+
+1. Uma alteração é revisada e integrada à branch `main`.
+2. Os workflows de CI, auditoria de distribuições e validação Docker/Podman/Kubernetes executam para o commit integrado.
+3. O workflow `version-tag.yml` consulta as execuções associadas ao **mesmo SHA** e aguarda todas as três concluírem com sucesso. Falha, ausência de execução ou timeout bloqueiam a publicação.
+4. O assunto do commit convencional determina se há versionamento automático:
+   - `feat:` ou `feat(escopo):` → incremento MINOR.
+   - `fix:`, `bugfix:` ou `refactor:` → incremento PATCH.
+   - `docs:`, `ci:`, `test:` e outros tipos não versionáveis → não criam tag.
+5. A automação cria uma tag anotada e imutável no SHA validado.
+6. **Na mesma execução**, publica a GitHub Release usando a seção `[Unreleased]` de `CHANGELOG.md`; se a seção estiver vazia, usa as notas geradas pelo GitHub.
+7. Reexecuções são idempotentes: se a tag ou Release já existir, a automação não cria uma duplicata.
+
+A publicação é fail-closed: nenhum gate obrigatório pode ser ignorado para produzir uma versão. O push da tag usa `GITHUB_TOKEN`; por isso a criação da GitHub Release ocorre no próprio workflow de versionamento, sem depender de um segundo workflow disparado pelo evento de tag.
+
+## Como escrever commits versionáveis
+
+Use Conventional Commits nos títulos dos commits que chegam à `main`:
+
+~~~text
+feat(process): add process tree navigation
+fix(telemetry): reject malformed counter data
+refactor(parser): isolate procfs parsing
+docs(api): clarify snapshot ownership
+ci(release): improve publication gate
 ~~~
 
-The GitHub Actions release workflow repeats the functional tests, terminal PTY smoke test, core and monitor sanitizers, hardening build, and static analysis. The CI workflow also builds and installs the GTK4 Debian package and executes its consumer smoke tests. The distribution audit builds and smoke-tests the ncurses monitor on Ubuntu, Fedora and Alpine.
+Evite usar `feat:` para documentação, metadados ou alterações sem funcionalidade entregue. O tipo do commit influencia a versão publicada automaticamente.
 
-## Automatic stable version tags
+## Changelog e notas de versão
 
-The Create version tag workflow starts on each push to main, then waits for Continuous integration and Linux distribution audit to complete successfully for the exact same commit SHA. If either required workflow fails or times out, no tag is created.
+- Registre mudanças destinadas ao usuário em `CHANGELOG.md`, na seção `[Unreleased]`.
+- Organize as entradas em `Added`, `Changed`, `Fixed`, `Security` e `Known limitations`, conforme aplicável.
+- Não registre como entregue um recurso apenas planejado.
+- Descreva limitações da API/ABI beta, plataformas e métricas opcionais.
+- Após uma Release, mova o conteúdo publicado para uma seção versionada em uma alteração subsequente; não edite notas de uma versão já publicada sem justificativa documentada.
 
-Conventional commit subjects determine the bump:
-- feat: creates a MINOR bump and resets PATCH to zero.
-- fix:, bugfix: or refactor: creates a PATCH bump.
-- docs:, ci:, test: and other non-versionable subjects do not create a tag.
+## Pré-lançamentos
 
-The workflow creates an annotated stable tag and pushes it to origin. That tag triggers the Release workflow, which repeats functional tests, monitor PTY smoke test, sanitizers, hardening and static analysis. A GitHub Release is published only if the Release workflow succeeds.
+Pré-lançamentos são operações manuais e deliberadas. Crie a tag anotada somente a partir de um commit revisado e validado:
 
-Pre-release tags such as beta or rc remain manual operations. Create them only from a reviewed, validated commit, then verify the Release workflow before announcing them.
+~~~sh
+git tag -a v1.0.0-beta.2 -m "CPU Reader v1.0.0-beta.2"
+git push origin v1.0.0-beta.2
+~~~
 
-## Release procedure
+Depois, verifique a publicação e os artefatos diretamente na página de Releases. Não use pré-lançamentos para contornar gates da versão estável.
 
-1. Update version/status references and release notes when needed.
-2. Ensure the change is reviewed and merged to main.
-3. For conventional feature/fix commits, inspect the Create version tag workflow and verify the resulting tag points to the intended validated commit.
-4. For a pre-release, create an annotated tag manually, for example:
-   ~~~sh
-   git tag -a v1.0.0-beta.2 -m "CPU Reader v1.0.0-beta.2"
-   git push origin v1.0.0-beta.2
-   ~~~
-5. Confirm the Release workflow succeeds and inspect the generated GitHub Release notes.
-6. If any required check fails, do not publish or advertise the version as validated. Fix the branch, rerun CI, and create a new version tag only after the correction is merged.
+## Verificação pós-publicação
 
-Do not create a release tag from an unreviewed feature branch. Tags are release artifacts, not a substitute for pull-request review.
+Para cada Release, confirme:
 
-A CI .deb artifact and a GitHub Pages website deployment are separate from a versioned software release. The website workflow deploys site/ from main when Pages is enabled.
+1. A tag aponta para o SHA que passou pelos gates.
+2. A GitHub Release existe e contém notas coerentes com o changelog.
+3. Os workflows obrigatórios estão verdes para aquele SHA.
+4. Os artefatos publicados, se houver, correspondem à versão e arquitetura declaradas.
+5. A documentação não promete compatibilidade, ABI estável ou cobertura que ainda não foi validada.
+
+Links operacionais:
+
+- [Releases publicadas](https://github.com/mnl-nox/cpu-reader/releases)
+- [Tags](https://github.com/mnl-nox/cpu-reader/tags)
+- [Execuções de Actions](https://github.com/mnl-nox/cpu-reader/actions)
+- [Política de segurança](SECURITY.md)
+
+Um artefato temporário de Actions, um pacote construído localmente e a publicação do site via GitHub Pages **não** equivalem a uma GitHub Release versionada.
