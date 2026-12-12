@@ -34,7 +34,7 @@ Este índice organiza a documentação por tarefa e identifica a fonte de verdad
 - [Guia de validação local e CI](../VALIDATION.md) — GCC/Clang, sanitizers, Cppcheck, Docker, Podman e Kubernetes.
 - [Segurança de workflows e cadeia de fornecimento](ci-cd-security.md)
 
-## Operação e contribuição
+## Releases e operação\n\n- [Política de versionamento e publicação](../RELEASING.md) — SemVer, Conventional Commits, gates obrigatórios, changelog e publicação automática.\n- [Releases publicadas](https://github.com/mnl-nox/cpu-reader/releases) — versões e notas oficiais.\n- [Execuções de CI/CD](https://github.com/mnl-nox/cpu-reader/actions) — evidências por commit e workflow.\n\n## Operação e contribuição
 
 - [Histórico de alterações](../CHANGELOG.md)
 - [Política de release](../RELEASING.md)
