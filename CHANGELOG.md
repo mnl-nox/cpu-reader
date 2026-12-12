@@ -9,11 +9,13 @@
 - Added a least-privilege Kubernetes validation Job and CI workflow that runs functional, PTY and static-analysis gates through Docker, Podman and kind.
 - Added hierarchical process-tree view with expand/collapse, thread-view toggle, extended process columns, six sort keys, confirmed signal selection, nice adjustment and CPU-affinity controls to the ncurses process monitor.
 - Preserved the selected process across refreshes using PID + starttime identity.
+- Updated the root README and documentation index to reflect the current beta feature set, container validation and API limitations.
+- Reworked the QA/reporting guide to include process API safety contracts, container validation, exact-SHA evidence and current project status.
 
 ### Fixed
 - Declared the procfs task directory iterator as a pointer to const to satisfy Cppcheck.
 - Revalidated PID + starttime after opening a pidfd and before sending a signal, closing the PID-reuse window between the initial check and pidfd acquisition.
-
+- Corrected malformed newline escapes in the technical documentation index and removed stale statements that described implemented telemetry/process capabilities as merely planned.
 
 ### Added
 - Introduced the beta process inventory API in `cpu_process.h` with PID + starttime identity, process CPU/memory metrics, UID/state/PPID/nice/thread count, and guarded signal/nice/affinity operations.
@@ -42,7 +44,6 @@
 - Hardened process sampling against PID reuse with PID/starttime identity and a bounded cache; sanitized terminal output from process names and arguments.
 - Documented the experimental process monitor's architecture, limitations and validation requirements.
 
-
 ### Documentation
 - Rewrote the root README as a professional project entry point with scope, quick start, API example, metric semantics, security notes and links to detailed documentation.
 - Expanded the FAQ into a comprehensive Q&A covering installation, metric interpretation, API ownership, concurrency, security and project roadmap.
@@ -50,7 +51,7 @@
 - Repaired the technical documentation index and aligned the wiki landing page and C API reference with the implemented beta scope.
 
 ### Added
-- Additive per-metric diagnostic report API in include/cpu_diagnostics.h without changing legacy public structure layouts.
+- Additive per-metric diagnostic report API in `include/cpu_diagnostics.h` without changing legacy public structure layouts.
 - Diagnostic statuses distinguish valid values, unavailable sensors, errors and CPU-usage baseline samples.
 - Selected thermal source path and sensor type, deterministic package-sensor priority, and telemetry plausibility checks.
 - Concurrent sampling contract tests for independent usage contexts and thread-local legacy errors.
@@ -115,12 +116,12 @@
 
 ### Added
 - Initial consolidation of CPU Reader project documentation
-- 11 comprehensive documentation files (7500+ lines):
+- 11 comprehensive documentation files:
   - Requirements specification (functional and non-functional)
   - Architecture decision records (13 formalized)
-  - Software requirements specification (SRS)
-  - Design document v2.0
-  - UML diagrams (14 Mermaid diagrams)
+  - Software requirements specification
+  - Design document
+  - UML diagrams
   - 8-week evolution roadmap
   - Build instructions
   - Validation report
@@ -164,11 +165,11 @@
 - Ready for Week 2 validation phase (sanitizers and multi-platform testing)
 
 ### v0.1.0 Highlights
-- Complete documentation consolidation for Semana 1
-- All requirements formally specified
+- Complete documentation consolidation
+- Requirements formally specified
 - Architectural decisions documented
 - UML diagrams for all perspectives
-- 8-week roadmap with daily tasks
+- Evolution roadmap with implementation tasks
 
 ---
 
@@ -183,14 +184,14 @@
 
 ## Contributors
 
-- Documentation: Team
-- Implementation: Already completed (v0.1.0)
+- Documentation: Project contributors
+- Implementation: Project contributors
 - Validation: Ongoing
 
 ---
 
 ## Next Steps
 
-1. Week 2: Sanitizer testing and multi-distribution validation
-2. Week 3: GitHub Actions CI/CD setup
-3. Week 4: Feature RF-013 (per-core metrics) and v0.2.0 release
+1. Continue beta stabilization of the telemetry and process APIs.
+2. Close the documented htop-parity gaps only when implemented and tested.
+3. Preserve exact-SHA CI, distribution and container gates for stable releases.
