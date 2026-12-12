@@ -19,6 +19,8 @@ jobs:
     permissions:
       actions: read
       contents: write
+    outputs:
+      tag: ${{ steps.create-version.outputs.tag }}
     steps:
       - name: Check out the exact pushed commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,6 +29,7 @@ jobs:
           fetch-depth: 0
 
       - name: Wait for required validation workflows
+        id: wait-validation
         env:
           GH_TOKEN: ${{ github.token }}
           TARGET_SHA: ${{ github.sha }}
@@ -34,8 +37,9 @@ jobs:
         run: |
           set -euo pipefail
           validated=false
+          ci_run_id=""
           for attempt in $(seq 1 40); do
-            runs="$(gh run list --commit "$TARGET_SHA" --json name,status,conclusion,createdAt --limit 100)"
+            runs="$(gh run list --commit "$TARGET_SHA" --json databaseId,name,status,conclusion,createdAt --limit 100)"
             pending=false
             failed=false
             for workflow in "Continuous integration" "Linux distribution audit" "Container and Kubernetes validation"; do
@@ -56,6 +60,11 @@ jobs:
               exit 1
             fi
             if [ "$pending" = false ]; then
+              ci_run_id="$(jq -r --arg name "Continuous integration" '[.[] | select(.name == $name and .status == "completed" and .conclusion == "success")] | sort_by(.createdAt) | last | .databaseId // empty' <<< "$runs")"
+              if [ -z "$ci_run_id" ]; then
+                echo "Could not identify the successful CI run for $TARGET_SHA."
+                exit 1
+              fi
               validated=true
               break
             fi
@@ -65,6 +74,7 @@ jobs:
             echo "Required validation did not finish successfully for $TARGET_SHA."
             exit 1
           fi
+          echo "ci_run_id=$ci_run_id" >> "$GITHUB_OUTPUT"
 
       - name: Create semantic version tag for conventional commit
         id: create-version
@@ -75,9 +85,14 @@ jobs:
           set -euo pipefail
 
           subject="$(git log -1 --format=%s "$TARGET_SHA")"
-          if printf '%s\n' "$subject" | grep -Eiq '^[[:space:]]*feat([(:[:space:]-]|$)'; then
+          body="$(git log -1 --format=%b "$TARGET_SHA")"
+
+          if printf '%s\n' "$subject" | grep -Eiq '^[[:space:]]*[[:alnum:]-]+(\([^)]+\))?!:' ||
+             printf '%s\n' "$body" | grep -Eiq '^[[:space:]]*BREAKING CHANGE:'; then
+            bump="major"
+          elif printf '%s\n' "$subject" | grep -Eiq '^[[:space:]]*feat(\([^)]+\))?:'; then
             bump="minor"
-          elif printf '%s\n' "$subject" | grep -Eiq '^[[:space:]]*(refactor|fix|bugfix)([(:[:space:]-]|$)'; then
+          elif printf '%s\n' "$subject" | grep -Eiq '^[[:space:]]*(fix|bugfix|refactor|perf)(\([^)]+\))?:'; then
             bump="patch"
           else
             echo "Commit subject is not versionable: $subject"
@@ -100,6 +115,11 @@ jobs:
 
           IFS='.' read -r major minor patch <<< "$version"
           case "$bump" in
+            major)
+              major=$((major + 1))
+              minor=0
+              patch=0
+              ;;
             minor)
               minor=$((minor + 1))
               patch=0
@@ -116,10 +136,11 @@ jobs:
           git push origin "$new_tag"
           echo "tag=$new_tag" >> "$GITHUB_OUTPUT"
 
-      - name: Publish GitHub Release
+      - name: Publish GitHub Release and attach Debian package
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.create-version.outputs.tag }}
+          CI_RUN_ID: ${{ steps.wait-validation.outputs.ci_run_id }}
         shell: bash
         run: |
           set -euo pipefail
@@ -127,9 +148,12 @@ jobs:
             echo "No semantic version tag was produced."
             exit 0
           fi
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "GitHub Release $RELEASE_TAG already exists."
-          else
+          if [ -z "$CI_RUN_ID" ]; then
+            echo "The validated CI run ID is missing; refusing to publish an incomplete release."
+            exit 1
+          fi
+
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             notes_file="$(mktemp)"
             awk '
               index($0, "## [Unreleased]") == 1 { active = 1; next }
@@ -141,4 +165,16 @@ jobs:
             else
               gh release create "$RELEASE_TAG" --generate-notes --verify-tag
             fi
+          else
+            echo "GitHub Release $RELEASE_TAG already exists; ensuring its package assets are present."
           fi
+
+          mkdir -p release-assets
+          gh run download "$CI_RUN_ID" --name cpu-reader-deb --dir release-assets
+          mapfile -t packages < <(find release-assets -maxdepth 1 -type f -name '*.deb' -print | sort)
+          if [ "${#packages[@]}" -ne 1 ]; then
+            echo "Expected exactly one Debian package from CI run $CI_RUN_ID; found ${#packages[@]}."
+            exit 1
+          fi
+          sha256sum "${packages[0]}" > "${packages[0]}.sha256"
+          gh release upload "$RELEASE_TAG" "${packages[0]}" "${packages[0]}.sha256" --clobber
